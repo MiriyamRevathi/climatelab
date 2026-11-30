@@ -1,0 +1,6 @@
+{
+  "name": "ClimateLab — Climate Simulation Studio",
+  "description": "Interactive offline-capable climate science and environmental simulation laboratory with real mathematical models, local JSON project persistence, and scientific reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
