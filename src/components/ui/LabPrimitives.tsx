@@ -342,3 +342,26 @@ export function ChartProvenanceFooter({
     </div>
   );
 }
+
+export function UncertaintyIntervalBadge({
+  label,
+  central,
+  low,
+  high,
+  unit,
+}: {
+  label: string;
+  central: number;
+  low: number;
+  high: number;
+  unit: string;
+}) {
+  return (
+    <div className="px-3 py-2 rounded-lg bg-[#FAF9FC] dark:bg-[#131916] border border-[#E5DFF1] dark:border-[#26312C] text-xs font-mono">
+      <div className="font-sans font-medium text-[#2E3833] dark:text-[#D1DDD6]">{label}</div>
+      <div className="mt-0.5 text-[#1B4332] dark:text-[#34D399]">
+        {central.toFixed(2)} {unit} ({low.toFixed(2)} to {high.toFixed(2)})
+      </div>
+    </div>
+  );
+}
