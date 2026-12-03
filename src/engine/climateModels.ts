@@ -2825,3 +2825,21 @@ export function evaluateCompoundHazardAmplification(params: RiskAssessmentParams
     adjustedCompositeMitigated: round(clamp(base.compositeMitigated * compoundMultiplier, 0, 100), 1),
   };
 }
+
+export function computeAdaptationBenefitSummary(params: RiskAssessmentParams): {
+  riskPointsAvoided: number;
+  relativeReductionPct: number;
+  residualRiskIndex: number;
+  assumedEffectivenessCapPct: number;
+} {
+  const res = runClimateRiskAssessment(params);
+  const riskPointsAvoided = round(res.compositeUnmitigated - res.compositeMitigated, 1);
+  const relativeReductionPct =
+    res.compositeUnmitigated > 0 ? round((riskPointsAvoided / res.compositeUnmitigated) * 100, 1) : 0;
+  return {
+    riskPointsAvoided,
+    relativeReductionPct,
+    residualRiskIndex: res.compositeMitigated,
+    assumedEffectivenessCapPct: 45,
+  };
+}
