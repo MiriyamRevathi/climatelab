@@ -12,9 +12,11 @@ import {
 } from 'recharts';
 import { generateSyntheticGlobalTemperatureDataset } from '../data/educationalDatasets';
 import {
+  TemperatureDisplayUnit,
   computeLinearRegression,
   computeMovingAverage,
   computeSummaryStatistics,
+  convertTemperatureAnomalyDelta,
 } from '../engine/climateModels';
 import {
   CHART_COLORS,
@@ -49,6 +51,7 @@ export function TemperatureExplorerModule() {
   const [primaryRegion, setPrimaryRegion] = useState<RegionKey>('globalAnomalyC');
   const [compareRegion, setCompareRegion] = useState<RegionKey>('arcticAnomalyC');
   const [smoothingWindow, setSmoothingWindow] = useState(10);
+  const [displayUnit, setDisplayUnit] = useState<TemperatureDisplayUnit>('C');
   const chartRef = useRef<HTMLDivElement | null>(null);
 
   const filtered = useMemo(
@@ -58,23 +61,23 @@ export function TemperatureExplorerModule() {
 
   const analysis = useMemo(() => {
     const years = filtered.map((r) => r.year);
-    const primaryVals = filtered.map((r) => r[primaryRegion]);
-    const compareVals = filtered.map((r) => r[compareRegion]);
+    const primaryVals = filtered.map((r) => convertTemperatureAnomalyDelta(r[primaryRegion], displayUnit));
+    const compareVals = filtered.map((r) => convertTemperatureAnomalyDelta(r[compareRegion], displayUnit));
     const regression = computeLinearRegression(years, primaryVals);
     const stats = computeSummaryStatistics(primaryVals);
     const ma = computeMovingAverage(primaryVals, smoothingWindow);
 
     const chartData = filtered.map((r, idx) => ({
       year: r.year,
-      primary: r[primaryRegion],
-      compare: r[compareRegion],
+      primary: primaryVals[idx],
+      compare: compareVals[idx],
       movingAvg: ma[idx],
       trendLine: Math.round((regression.slope * r.year + regression.intercept) * 1000) / 1000,
     }));
 
     const latest = filtered[filtered.length - 1] || fullDataset[fullDataset.length - 1];
     return { regression, stats, chartData, latest, compareMean: computeSummaryStatistics(compareVals).mean };
-  }, [filtered, primaryRegion, compareRegion, smoothingWindow, fullDataset]);
+  }, [filtered, primaryRegion, compareRegion, smoothingWindow, displayUnit, fullDataset]);
 
   const primaryMeta = REGIONS.find((r) => r.key === primaryRegion)!;
   const compareMeta = REGIONS.find((r) => r.key === compareRegion)!;
@@ -102,6 +105,7 @@ export function TemperatureExplorerModule() {
               setPrimaryRegion('globalAnomalyC');
               setCompareRegion('arcticAnomalyC');
               setSmoothingWindow(10);
+              setDisplayUnit('C');
             }}
             onExportCsv={() =>
               exportRowsAsCsv(
@@ -122,7 +126,7 @@ export function TemperatureExplorerModule() {
         <MetricBlock
           label={`Linear Trend (${primaryMeta.label})`}
           value={`${analysis.regression.trendPerDecade >= 0 ? '+' : ''}${analysis.regression.trendPerDecade.toFixed(3)}`}
-          unit="°C / dec"
+          unit={`°${displayUnit} / dec`}
           delta={`OLS fit R² = ${analysis.regression.rSquared.toFixed(3)} · SE ${analysis.regression.standardError.toFixed(3)}`}
           tone={analysis.regression.trendPerDecade > 0.15 ? 'warning' : 'neutral'}
         />
@@ -267,7 +271,7 @@ export function TemperatureExplorerModule() {
               <ComposedChart data={analysis.chartData} margin={{ top: 10, right: 20, left: 0, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5DFF1" strokeOpacity={0.55} />
                 <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#627069' }} />
-                <YAxis unit="°C" tick={{ fontSize: 11, fill: '#627069' }} />
+                <YAxis unit={`°${displayUnit}`} tick={{ fontSize: 11, fill: '#627069' }} />
                 <ReferenceLine y={0} stroke="#738079" strokeDasharray="2 2" />
                 <Tooltip
                   contentStyle={{
