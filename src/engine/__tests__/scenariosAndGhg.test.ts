@@ -20,3 +20,13 @@ test('computeForcingContributionShares decomposes total absolute forcing to ~100
   const sumPct = shares.reduce((s, item) => s + item.absSharePct, 0);
   assert.ok(Math.abs(sumPct - 100) <= 0.5);
 });
+
+import { SCENARIO_PRESETS_WITH_PROVENANCE } from '../climateModels.ts';
+
+test('SCENARIO_PRESETS_WITH_PROVENANCE tags every preset with provenanceNote', () => {
+  assert.equal(SCENARIO_PRESETS_WITH_PROVENANCE.length, 3);
+  for (const preset of SCENARIO_PRESETS_WITH_PROVENANCE) {
+    assert.ok(preset.provenanceNote.includes('Educational'));
+    assert.ok(preset.parameters.durationYears > 0);
+  }
+});
