@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { GreenhouseParams } from '../types/climate';
-import { runTwoBoxGreenhouseSimulation } from '../engine/climateModels';
+import { runTwoBoxGreenhouseSimulation, validateGreenhouseInputs } from '../engine/climateModels';
 import {
   CHART_COLORS,
   ChartToolbar,
@@ -35,6 +35,7 @@ export function GreenhouseSimulatorModule({ params, onChange }: GreenhouseSimula
   const chartRef = useRef<HTMLDivElement | null>(null);
 
   const sim = useMemo(() => runTwoBoxGreenhouseSimulation(params), [params]);
+  const validation = useMemo(() => validateGreenhouseInputs(params), [params]);
 
   // Sensitivity envelope comparing ECS = 2.0 C (low), current ECS, and 4.5 C (high)
   const sensitivitySeries = useMemo(() => {
@@ -89,6 +90,12 @@ export function GreenhouseSimulatorModule({ params, onChange }: GreenhouseSimula
           />
         }
       />
+
+      {validation.diagnostics.length > 0 && (
+        <div className="px-4 py-2.5 rounded-lg text-xs bg-[#FDF6E7] text-[#7A4B00] border border-[#F0D9A8] dark:bg-[#2C2210] dark:text-[#FBBF24] dark:border-[#4D3B18]">
+          {validation.diagnostics.map((d) => d.message).join(' · ')}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricBlock

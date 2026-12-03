@@ -2302,3 +2302,16 @@ export function computeExponentialMovingAverage(values: number[], span: number):
   }
   return out;
 }
+
+export const GREENHOUSE_PARAMETER_METADATA: Record<
+  keyof GreenhouseParams,
+  { label: string; unit: string; min: number; max: number }
+> = {
+  co2Ppm: { label: 'Atmospheric CO2', unit: 'ppm', min: 280, max: 1200 },
+  ch4Ppb: { label: 'Atmospheric CH4', unit: 'ppb', min: 722, max: 4000 },
+  n2oPpb: { label: 'Atmospheric N2O', unit: 'ppb', min: 270, max: 450 },
+  aerosolForcingWm2: { label: 'Aerosol Forcing', unit: 'W m^-2', min: -1.2, max: 0.2 },
+  albedoDelta: { label: 'Surface Albedo Delta', unit: 'dimensionless', min: -0.01, max: 0.01 },
+  ecsCelsius: { label: 'Equilibrium Climate Sensitivity', unit: 'degC', min: 1.5, max: 5.0 },
+  horizonYears: { label: 'Simulation Horizon', unit: 'yr', min: 20, max: 150 },
+};
