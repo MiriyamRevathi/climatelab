@@ -30,3 +30,17 @@ test('TS engine evaluates shared TypeScript/Python parity fixtures finitely', ()
   });
   assert.equal(sim.series.length, 51);
 });
+
+import { runBiodiversityModel } from '../climateModels.ts';
+
+test('property invariants hold across 25 deterministic CO2 and ECS combinations', () => {
+  for (let i = 0; i < 25; i++) {
+    const co2 = 300 + i * 35;
+    const ecs = 1.5 + (i % 5) * 0.7;
+    const rfLow = calculateRadiativeForcing(co2, 1900, 336, -0.4, 0, ecs);
+    const rfHigh = calculateRadiativeForcing(co2 + 50, 1900, 336, -0.4, 0, ecs);
+    assert.ok(rfHigh.co2Wm2 > rfLow.co2Wm2);
+    const bio = runBiodiversityModel({ warmingC: 1.5 + (i % 4) * 0.5, habitatLossPct: 20, conservationProtectionPct: 30, oceanPhDrop: 0.2 });
+    assert.ok(bio.meanSpeciesIndex >= 6 && bio.meanSpeciesIndex <= 100);
+  }
+});
