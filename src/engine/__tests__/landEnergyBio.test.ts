@@ -9,3 +9,22 @@ test('BIOME_CARBON_PROVENANCE_METADATA covers tropical, temperate, and boreal bi
     assert.ok(item.biomassDensityTcPerHa > 0 && item.soilDensityTcPerHa > 0);
   }
 });
+
+import { validateForestCohortBalance } from '../climateModels.ts';
+import type { DeforestationParams } from '../../types/climate.ts';
+
+const SAMPLE_FOREST: DeforestationParams = {
+  biome: 'tropical',
+  initialForestAreaMha: 550,
+  annualClearingMha: 4.0,
+  annualReforestationMha: 2.0,
+  horizonYears: 40,
+  soilCarbonRetentionPct: 55,
+};
+
+test('validateForestCohortBalance maintains non-negative area and carbon stock', () => {
+  const check = validateForestCohortBalance(SAMPLE_FOREST);
+  assert.equal(check.valid, true);
+  assert.equal(check.nonNegativeArea, true);
+  assert.equal(check.nonNegativeCarbon, true);
+});

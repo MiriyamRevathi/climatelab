@@ -2648,3 +2648,21 @@ export const BIOME_CARBON_PROVENANCE_METADATA = (
   unit: 'tC / ha',
   provenance: 'Illustrative biome-average educational carbon density parameters',
 }));
+
+export function validateForestCohortBalance(params: DeforestationParams): {
+  valid: boolean;
+  nonNegativeArea: boolean;
+  nonNegativeCarbon: boolean;
+  finalForestAreaMha: number;
+} {
+  const sim = runDeforestationSimulation(params);
+  const nonNegativeArea = sim.series.every((pt) => pt.forestAreaMha >= 0);
+  const nonNegativeCarbon = sim.series.every((pt) => pt.carbonStockGtC >= 0);
+  const last = sim.series[sim.series.length - 1];
+  return {
+    valid: nonNegativeArea && nonNegativeCarbon,
+    nonNegativeArea,
+    nonNegativeCarbon,
+    finalForestAreaMha: last.forestAreaMha,
+  };
+}
