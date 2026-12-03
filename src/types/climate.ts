@@ -356,3 +356,16 @@ export interface UncertaintyInterval {
   unit: string;
   method: string;
 }
+
+export interface CalculationEnvironmentFingerprint {
+  modelId: string;
+  modelVersion: string;
+  inputHash: string;
+  constantsHash: string;
+}
+
+export interface ReproducibleRunEnvelope<TInput, TOutput> {
+  environment: CalculationEnvironmentFingerprint;
+  input: TInput;
+  output: TOutput;
+}

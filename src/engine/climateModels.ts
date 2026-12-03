@@ -1,5 +1,6 @@
 import {
   BiodiversityParams,
+  CalculationEnvironmentFingerprint,
   CarbonCalculatorState,
   DatasetProvenanceRecord,
   DeforestationParams,
@@ -18,6 +19,7 @@ import {
   QuantityWithUnit,
   ReferenceModelFixture,
   RenewableParams,
+  ReproducibleRunEnvelope,
   RiskAssessmentParams,
   ScenarioParameters,
   ScientificDiagnostic,
@@ -698,6 +700,53 @@ export function buildUncertaintyInterval(
     throw new Error(`Uncertainty interval must satisfy low <= central <= high (received ${low}, ${central}, ${high}).`);
   }
   return { central, low, high, unit, method };
+}
+
+export function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableSerialize(v)}`).join(',')}}`;
+}
+
+export function computeDeterministicHash(value: unknown): string {
+  const serialized = stableSerialize(value);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < serialized.length; i++) {
+    hash ^= serialized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function createCalculationEnvironmentFingerprint(
+  modelId: string,
+  input: unknown
+): CalculationEnvironmentFingerprint {
+  return {
+    modelId,
+    modelVersion: CLIMATE_MODEL_VERSION,
+    inputHash: computeDeterministicHash(input),
+    constantsHash: computeDeterministicHash(PHYSICAL_CONSTANTS),
+  };
+}
+
+export function runWithReproducibilityEnvelope<TInput, TOutput>(
+  modelId: string,
+  input: TInput,
+  compute: (input: TInput) => TOutput
+): ReproducibleRunEnvelope<TInput, TOutput> {
+  return {
+    environment: createCalculationEnvironmentFingerprint(modelId, input),
+    input,
+    output: compute(input),
+  };
 }
 
 export const PHYSICAL_CONSTANTS = {
