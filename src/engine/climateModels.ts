@@ -11,6 +11,7 @@ import {
   OceanParams,
   ParameterBoundSpec,
   PhysicalDimension,
+  PrecisionPolicyEntry,
   PrecipitationParams,
   QuantityWithUnit,
   ReferenceModelFixture,
@@ -19,6 +20,8 @@ import {
   ScenarioParameters,
   ScientificDiagnostic,
   SummaryStatistics,
+  ToleranceComparisonResult,
+  ToleranceSpec,
   UnitDefinition,
 } from '../types/climate';
 
@@ -423,6 +426,81 @@ export function verifyReferenceFixtures(): FixtureVerificationResult {
     total: DETERMINISTIC_REFERENCE_FIXTURES.length,
     failures,
   };
+}
+
+export const NUMERICAL_PRECISION_POLICY: Record<string, PrecisionPolicyEntry> = {
+  radiative_forcing: {
+    modelId: 'radiative_forcing',
+    integrationMethod: 'Closed-form analytical log/sqrt',
+    displayDecimals: 3,
+    tolerance: {
+      absTol: 1e-3,
+      relTol: 1e-4,
+      justification: 'Outputs are rounded to 3 decimal places in calculateRadiativeForcing.',
+    },
+  },
+  two_box_ebm: {
+    modelId: 'two_box_ebm',
+    integrationMethod: 'RK2 midpoint integration (dt = 0.25 yr)',
+    displayDecimals: 2,
+    tolerance: {
+      absTol: 5e-3,
+      relTol: 1e-3,
+      justification: 'Accounts for O(dt^2) RK2 discretization error at dt = 0.25 yr.',
+    },
+  },
+  integrated_scenario: {
+    modelId: 'integrated_scenario',
+    integrationMethod: 'Annual coupled 4-pool carbon + EBM step (dt = 1 yr)',
+    displayDecimals: 2,
+    tolerance: {
+      absTol: 1e-2,
+      relTol: 5e-3,
+      justification: 'Annual carbon decay step and coupled radiative feedback tolerance.',
+    },
+  },
+  linear_regression: {
+    modelId: 'linear_regression',
+    integrationMethod: 'Exact ordinary least squares normal equations',
+    displayDecimals: 4,
+    tolerance: {
+      absTol: 1e-4,
+      relTol: 1e-6,
+      justification: 'Closed-form algebraic evaluation rounded to 4 decimal places.',
+    },
+  },
+};
+
+export function withinTolerance(
+  actual: number,
+  expected: number,
+  spec: ToleranceSpec
+): ToleranceComparisonResult {
+  if (!Number.isFinite(actual) || !Number.isFinite(expected)) {
+    return {
+      passed: false,
+      absError: Number.POSITIVE_INFINITY,
+      relError: Number.POSITIVE_INFINITY,
+      allowedError: spec.absTol,
+    };
+  }
+  const absError = Math.abs(actual - expected);
+  const allowedError = spec.absTol + spec.relTol * Math.abs(expected);
+  const relError = Math.abs(expected) > 1e-12 ? absError / Math.abs(expected) : absError;
+  return {
+    passed: absError <= allowedError,
+    absError,
+    relError,
+    allowedError,
+  };
+}
+
+export function assertFiniteSeries(label: string, values: number[]): void {
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) {
+      throw new Error(`Non-finite value in ${label} at index ${i}: ${values[i]}`);
+    }
+  }
 }
 
 export const PHYSICAL_CONSTANTS = {
