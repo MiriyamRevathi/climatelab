@@ -9,6 +9,7 @@ import {
   InputValidationResult,
   LinearRegressionResult,
   ModelAssumptionEntry,
+  ModelBoundarySpec,
   ModelGovernanceAuditResult,
   ModelGovernanceMetadata,
   OceanParams,
@@ -747,6 +748,49 @@ export function runWithReproducibilityEnvelope<TInput, TOutput>(
     input,
     output: compute(input),
   };
+}
+
+export const SCIENTIFIC_MODEL_BOUNDARIES: Record<string, ModelBoundarySpec> = {
+  radiative_forcing: {
+    modelId: 'radiative_forcing',
+    layer: 'engine_ts',
+    inScope: ['Well-mixed GHG forcing (CO2, CH4, N2O)', 'Aerosol forcing', 'Surface albedo perturbation'],
+    outOfScope: ['3D radiative transfer', 'Stratospheric ozone chemistry', 'Cloud microphysics'],
+    coupledDependencies: [],
+  },
+  two_box_ebm: {
+    modelId: 'two_box_ebm',
+    layer: 'engine_ts',
+    inScope: ['Global mixed-layer and deep-ocean heat balance', 'Ocean heat content trajectory'],
+    outOfScope: ['Regional spatial patterns', 'ENSO/AMOC internal variability'],
+    coupledDependencies: ['radiative_forcing'],
+  },
+  integrated_scenario: {
+    modelId: 'integrated_scenario',
+    layer: 'engine_ts',
+    inScope: ['4-pool carbon cycle', 'Policy emissions ramp', 'Coupled two-box warming and sea level'],
+    outOfScope: ['Permafrost carbon tipping points', 'Economic general-equilibrium feedback'],
+    coupledDependencies: ['radiative_forcing', 'two_box_ebm'],
+  },
+};
+
+export function getModelBoundary(modelId: string): ModelBoundarySpec | undefined {
+  return SCIENTIFIC_MODEL_BOUNDARIES[modelId];
+}
+
+export function checkScientificArchitectureBoundaries(): { passed: boolean; issues: string[] } {
+  const issues: string[] = [];
+  for (const spec of Object.values(SCIENTIFIC_MODEL_BOUNDARIES)) {
+    if (spec.inScope.length === 0 || spec.outOfScope.length === 0) {
+      issues.push(`${spec.modelId}: must declare both inScope and outOfScope boundaries`);
+    }
+    for (const dep of spec.coupledDependencies) {
+      if (!SCIENTIFIC_MODEL_BOUNDARIES[dep]) {
+        issues.push(`${spec.modelId}: missing boundary spec for dependency "${dep}"`);
+      }
+    }
+  }
+  return { passed: issues.length === 0, issues };
 }
 
 export const PHYSICAL_CONSTANTS = {
