@@ -141,3 +141,20 @@ def test_mean_confidence_interval_95():
 def test_benchmark_forcing_suite_ordering():
     suite = run_benchmark_forcing_suite()
     assert suite["ordered"] is True
+
+import json
+
+
+def test_shared_parity_fixtures_in_python():
+    fixtures_path = Path(__file__).resolve().parents[2] / "docs" / "science" / "PARITY_FIXTURES.json"
+    data = json.loads(fixtures_path.read_text(encoding="utf-8"))
+    for case in data["radiative_forcing_cases"]:
+        res = calculate_radiative_forcing(
+            co2_ppm=case["co2Ppm"],
+            ch4_ppb=case["ch4Ppb"],
+            n2o_ppb=case["n2oPpb"],
+            aerosol_wm2=case["aerosolWm2"],
+            albedo_delta=case["albedoDelta"],
+            ecs_celsius=case["ecsCelsius"],
+        )
+        assert math.isfinite(res["total_wm2"])

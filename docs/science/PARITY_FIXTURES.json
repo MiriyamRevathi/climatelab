@@ -1,0 +1,33 @@
+{
+  "radiative_forcing_cases": [
+    {
+      "co2Ppm": 280,
+      "ch4Ppb": 722,
+      "n2oPpb": 270,
+      "aerosolWm2": 0,
+      "albedoDelta": 0,
+      "ecsCelsius": 3.0
+    },
+    {
+      "co2Ppm": 560,
+      "ch4Ppb": 1925,
+      "n2oPpb": 336,
+      "aerosolWm2": -0.4,
+      "albedoDelta": -0.001,
+      "ecsCelsius": 3.0
+    },
+    {
+      "co2Ppm": 840,
+      "ch4Ppb": 2600,
+      "n2oPpb": 380,
+      "aerosolWm2": -0.2,
+      "albedoDelta": 0.002,
+      "ecsCelsius": 4.2
+    }
+  ],
+  "two_box_case": {
+    "targetForcingWm2": 5.0,
+    "ecsCelsius": 3.0,
+    "horizonYears": 50
+  }
+}
