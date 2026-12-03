@@ -2791,3 +2791,12 @@ export function validateRiskAssessmentInputs(params: RiskAssessmentParams): Inpu
     .filter((d): d is ScientificDiagnostic => d !== null);
   return summarizeValidation(diagnostics);
 }
+
+export const HAZARD_WEIGHTING_METADATA = {
+  scale: [0, 100] as const,
+  weightingScheme: 'equal_arithmetic_mean',
+  hazardCount: 5,
+  weightPerHazard: 0.2,
+  maxAdaptationReductionFraction: 0.45,
+  disclaimer: 'Composite risk indices are educational normalized proxies (0-100), not actuarial loss probabilities.',
+} as const;
