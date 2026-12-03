@@ -9,6 +9,7 @@ from climate_engine import (
     calculate_radiative_forcing,
     compute_linear_regression,
     run_two_box_ebm,
+    validate_radiative_forcing_inputs,
 )
 
 app = Flask(__name__)
@@ -21,14 +22,30 @@ def health():
 
 @app.post("/sim/greenhouse")
 def simulate_greenhouse():
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "JSON object body required", "code": "INVALID_SCHEMA"}), 400
+    try:
+        co2_ppm = float(payload.get("co2_ppm", 560.0))
+        ch4_ppb = float(payload.get("ch4_ppb", 1950.0))
+        n2o_ppb = float(payload.get("n2o_ppb", 345.0))
+        aerosol_wm2 = float(payload.get("aerosol_wm2", -0.4))
+        albedo_delta = float(payload.get("albedo_delta", 0.0))
+        ecs_celsius = float(payload.get("ecs_celsius", 3.0))
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc), "code": "INVALID_NUMERIC_FIELD"}), 400
+    errors = validate_radiative_forcing_inputs(co2_ppm, ch4_ppb, n2o_ppb, ecs_celsius)
+    if errors:
+        return jsonify({"error": "; ".join(errors), "code": "OUT_OF_BOUNDS"}), 400
     forcing = calculate_radiative_forcing(
-        co2_ppm=float(payload.get("co2_ppm", 560.0)),
-        ch4_ppb=float(payload.get("ch4_ppb", 1950.0)),
-        n2o_ppb=float(payload.get("n2o_ppb", 345.0)),
-        aerosol_wm2=float(payload.get("aerosol_wm2", -0.4)),
-        albedo_delta=float(payload.get("albedo_delta", 0.0)),
-        ecs_celsius=float(payload.get("ecs_celsius", 3.0)),
+        co2_ppm=co2_ppm,
+        ch4_ppb=ch4_ppb,
+        n2o_ppb=n2o_ppb,
+        aerosol_wm2=aerosol_wm2,
+        albedo_delta=albedo_delta,
+        ecs_celsius=ecs_celsius,
     )
     series = run_two_box_ebm(
         target_forcing_wm2=forcing["total_wm2"],

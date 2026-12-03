@@ -165,3 +165,14 @@ def test_python_model_input_validation_edge_cases():
     assert validate_radiative_forcing_inputs(560.0, 1925.0, 336.0, 3.0) == []
     errs = validate_radiative_forcing_inputs(float("nan"), 100.0, 336.0, 0.2)
     assert len(errs) == 3
+
+
+def test_flask_service_request_validation_contract():
+    from flask_sim_service import app
+
+    client = app.test_client()
+    ok_resp = client.post("/sim/greenhouse", json={"co2_ppm": 560.0, "ecs_celsius": 3.0})
+    assert ok_resp.status_code == 200
+    bad_resp = client.post("/sim/greenhouse", json={"co2_ppm": 10.0, "ecs_celsius": 3.0})
+    assert bad_resp.status_code == 400
+    assert bad_resp.get_json()["code"] == "OUT_OF_BOUNDS"
