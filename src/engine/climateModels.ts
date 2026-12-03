@@ -1,6 +1,7 @@
 import {
   BiodiversityParams,
   CarbonCalculatorState,
+  DatasetProvenanceRecord,
   DeforestationParams,
   FixtureVerificationResult,
   GreenhouseParams,
@@ -560,6 +561,73 @@ export function getModelAssumptions(modelId?: string): ModelAssumptionEntry[] {
 
 export function listAssumptionModelIds(): string[] {
   return Array.from(new Set(MODEL_ASSUMPTIONS_REGISTRY.map((entry) => entry.modelId)));
+}
+
+export const SYNTHETIC_DATASET_PROVENANCE: Record<string, DatasetProvenanceRecord> = {
+  global_temperature_synthetic: {
+    datasetId: 'global_temperature_synthetic',
+    origin: 'synthetic_educational',
+    generatorModelVersion: CLIMATE_MODEL_VERSION,
+    disclaimer: 'Synthetic educational dataset generated for offline instruction; not official NASA/NOAA/HadCRUT observations.',
+    baselinePeriod: '1880-1910 synthetic pre-industrial reference',
+    unitsByColumn: {
+      year: 'yr',
+      globalAnomalyC: 'delta_degC',
+      arcticAnomalyC: 'delta_degC',
+      tropicsAnomalyC: 'delta_degC',
+      northernMidLatC: 'delta_degC',
+      southernOceanC: 'delta_degC',
+      co2Ppm: 'ppm',
+    },
+    isAuthoritativeObservation: false,
+  },
+  synoptic_weather_station_synthetic: {
+    datasetId: 'synoptic_weather_station_synthetic',
+    origin: 'synthetic_educational',
+    generatorModelVersion: CLIMATE_MODEL_VERSION,
+    disclaimer: 'Synthetic 30-day synoptic weather station telemetry for short-term meteorology teaching; NOT a multi-decadal climate projection.',
+    baselinePeriod: '30-day synthetic station window',
+    unitsByColumn: {
+      day: 'day',
+      tempC: 'degC',
+      humidityPct: '%',
+      windSpeedMs: 'm s^-1',
+      pressureHpa: 'hPa',
+      precipMm: 'mm',
+    },
+    isAuthoritativeObservation: false,
+  },
+  historical_climate_proxy_synthetic: {
+    datasetId: 'historical_climate_proxy_synthetic',
+    origin: 'synthetic_educational',
+    generatorModelVersion: CLIMATE_MODEL_VERSION,
+    disclaimer: 'Synthetic educational multi-variable proxy series (1850-2025); not official paleoclimate or instrumental archive.',
+    baselinePeriod: '1850-1900 synthetic baseline',
+    unitsByColumn: {
+      year: 'yr',
+      tempAnomalyC: 'delta_degC',
+      co2Ppm: 'ppm',
+      ch4Ppb: 'ppb',
+      seaLevelMm: 'mm',
+      solarIrradianceWm2: 'W m^-2',
+    },
+    isAuthoritativeObservation: false,
+  },
+};
+
+export function getDatasetProvenance(datasetId: string): DatasetProvenanceRecord | undefined {
+  return SYNTHETIC_DATASET_PROVENANCE[datasetId];
+}
+
+export function assertSyntheticDatasetLabeled(record: DatasetProvenanceRecord): void {
+  if (record.origin === 'synthetic_educational') {
+    if (record.isAuthoritativeObservation) {
+      throw new Error(`${record.datasetId}: synthetic educational dataset must never be marked as authoritative observation.`);
+    }
+    if (!record.disclaimer.toLowerCase().includes('synthetic')) {
+      throw new Error(`${record.datasetId}: synthetic dataset disclaimer must explicitly mention synthetic origin.`);
+    }
+  }
 }
 
 export const PHYSICAL_CONSTANTS = {

@@ -321,3 +321,15 @@ export interface ModelAssumptionEntry {
   impactOnOutputs: string;
   editableByParameter?: string;
 }
+
+export type DatasetOriginKind = 'synthetic_educational' | 'user_imported';
+
+export interface DatasetProvenanceRecord {
+  datasetId: string;
+  origin: DatasetOriginKind;
+  generatorModelVersion: string;
+  disclaimer: string;
+  baselinePeriod: string;
+  unitsByColumn: Record<string, string>;
+  isAuthoritativeObservation: boolean;
+}
