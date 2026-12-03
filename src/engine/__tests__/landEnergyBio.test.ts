@@ -112,3 +112,18 @@ test('buildBiodiversityExportRows formats 6 biome rows with parameter provenance
   assert.equal(rows.length, 6);
   assert.equal(rows[0].warmingC, 2.4);
 });
+
+import { runBiodiversityModel, runRenewableSimulation } from '../climateModels.ts';
+
+test('integration: higher renewable capacity increases clean share and avoided CO2', () => {
+  const low = runRenewableSimulation({ ...SAMPLE_RENEWABLES, solarCapacityGw: 600, windCapacityGw: 300 });
+  const high = runRenewableSimulation({ ...SAMPLE_RENEWABLES, solarCapacityGw: 2400, windCapacityGw: 1200 });
+  assert.ok(high.finalRenewableSharePct > low.finalRenewableSharePct);
+  assert.ok(high.cumulativeAvoidedGtCO2 > low.cumulativeAvoidedGtCO2);
+});
+
+test('integration: conservation protection improves biodiversity retention', () => {
+  const lowProt = runBiodiversityModel({ warmingC: 2.2, habitatLossPct: 35, conservationProtectionPct: 0, oceanPhDrop: 0.2 });
+  const highProt = runBiodiversityModel({ warmingC: 2.2, habitatLossPct: 35, conservationProtectionPct: 80, oceanPhDrop: 0.2 });
+  assert.ok(highProt.meanSpeciesIndex > lowProt.meanSpeciesIndex);
+});
