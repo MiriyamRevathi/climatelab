@@ -74,3 +74,12 @@ test('computeRegressionWithDiagnostics computes 95% slope CI around linear trend
   assert.ok(diag.trendPerDecadeCi95Low < diag.trendPerDecade);
   assert.ok(diag.trendPerDecade < diag.trendPerDecadeCi95High);
 });
+
+import { computeExponentialMovingAverage } from '../climateModels.ts';
+
+test('computeExponentialMovingAverage smooths step changes within bounds', () => {
+  const ema = computeExponentialMovingAverage([0, 0, 10, 10], 3);
+  assert.equal(ema.length, 4);
+  assert.ok(ema[2] > 0 && ema[2] < 10);
+  assert.ok(ema[3] > ema[2] && ema[3] <= 10);
+});
