@@ -62,3 +62,11 @@ test('sweepScenarioNumericParameter shows warming decreases as renewable share r
   assert.equal(sweep.length, 3);
   assert.ok(sweep[2].temp2100C < sweep[0].temp2100C);
 });
+
+import { computeScenarioEcsUncertaintyBand } from '../climateModels.ts';
+
+test('computeScenarioEcsUncertaintyBand maintains low <= central <= high for ECS 3.0', () => {
+  const band = computeScenarioEcsUncertaintyBand(SCENARIO_PRESETS_WITH_PROVENANCE[1].parameters, 2.0, 4.5);
+  const last = band[band.length - 1];
+  assert.ok(last.lowTempC <= last.centralTempC && last.centralTempC <= last.highTempC);
+});

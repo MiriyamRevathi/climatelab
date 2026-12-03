@@ -2414,3 +2414,26 @@ export function sweepScenarioNumericParameter(
     };
   });
 }
+
+export interface ScenarioUncertaintyPoint {
+  year: number;
+  centralTempC: number;
+  lowTempC: number;
+  highTempC: number;
+}
+
+export function computeScenarioEcsUncertaintyBand(
+  scenario: ScenarioParameters,
+  lowEcs = 2.0,
+  highEcs = 4.5
+): ScenarioUncertaintyPoint[] {
+  const lowRun = runIntegratedScenario({ ...scenario, ecsCelsius: lowEcs }).timeline;
+  const midRun = runIntegratedScenario(scenario).timeline;
+  const highRun = runIntegratedScenario({ ...scenario, ecsCelsius: highEcs }).timeline;
+  return midRun.map((pt, idx) => ({
+    year: pt.year,
+    centralTempC: pt.tempAnomalyC,
+    lowTempC: lowRun[idx]?.tempAnomalyC ?? pt.tempAnomalyC,
+    highTempC: highRun[idx]?.tempAnomalyC ?? pt.tempAnomalyC,
+  }));
+}
