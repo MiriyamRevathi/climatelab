@@ -323,3 +323,22 @@ export function ChartToolbar({
     </div>
   );
 }
+
+export function formatChartAxisTitle(label: string, unit: string): string {
+  return unit ? `${label} (${unit})` : label;
+}
+
+export function ChartProvenanceFooter({
+  source,
+  units,
+}: {
+  source: string;
+  units: string;
+}) {
+  return (
+    <div className="mt-2 pt-2 border-t border-[#EFEBF7] dark:border-[#242F2A] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5B6862] dark:text-[#96A69F]">
+      <span>Source: {source}</span>
+      <span className="font-mono">Units: {units}</span>
+    </div>
+  );
+}
