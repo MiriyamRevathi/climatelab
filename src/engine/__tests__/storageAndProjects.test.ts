@@ -13,3 +13,23 @@ test('migrateProjectSchema upgrades legacy 1.0 partial payloads safely', () => {
   assert.ok(migrated.scenarios.length >= 3);
   assert.ok(migrated.greenhouse.co2Ppm > 0);
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { atomicWriteJsonFile } from '../../services/storageHelpers.ts';
+
+test('atomicWriteJsonFile preserves existing file and cleans .tmp on serialization error', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'climatelab-atomic-'));
+  try {
+    const target = path.join(tmpDir, 'proj.json');
+    atomicWriteJsonFile(target, { id: 'p1', name: 'Original' });
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    assert.throws(() => atomicWriteJsonFile(target, circular));
+    assert.equal(fs.existsSync(`${target}.tmp`), false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf-8')), { id: 'p1', name: 'Original' });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
