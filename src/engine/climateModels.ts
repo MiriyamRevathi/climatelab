@@ -1,0 +1,1119 @@
+import {
+  BiodiversityParams,
+  CarbonCalculatorState,
+  DeforestationParams,
+  GreenhouseParams,
+  LinearRegressionResult,
+  OceanParams,
+  PrecipitationParams,
+  RenewableParams,
+  RiskAssessmentParams,
+  ScenarioParameters,
+  SummaryStatistics,
+} from '../types/climate';
+
+/**
+ * SCIENTIFIC SIMULATION ENGINE — CLIMATELAB
+ * All equations are educational simplified physical/empirical models with explicit units.
+ * These are NOT authoritative IPCC/GCM climate forecasts.
+ */
+
+export const PHYSICAL_CONSTANTS = {
+  CO2_PREINDUSTRIAL_PPM: 280.0,
+  CH4_PREINDUSTRIAL_PPB: 722.0,
+  N2O_PREINDUSTRIAL_PPB: 270.0,
+  SOLAR_CONSTANT_WM2: 1361.0,
+  FORCING_2X_CO2_WM2: 3.7,
+  GTCO2_PER_PPM: 7.81,
+  C_MIXED_LAYER: 8.2, // W yr m^-2 K^-1
+  C_DEEP_OCEAN: 105.0, // W yr m^-2 K^-1
+  OCEAN_EXCHANGE_GAMMA: 0.67, // W m^-2 K^-1
+  W_YR_M2_TO_ZJ: 16.1, // Global ocean heat content conversion (5.1e14 m^2 * 3.1557e7 s / 1e21)
+  CO2_TO_C_RATIO: 3.6667, // 44 / 12
+};
+
+// Myhre et al. (1998) / IPCC AR5 overlap helper for CH4 and N2O
+function methaneN2OOverlap(m: number, n: number): number {
+  const mn = Math.max(m * n, 1e-6);
+  return (
+    0.47 *
+    Math.log(
+      1 +
+        2.01e-5 * Math.pow(mn, 0.75) +
+        5.31e-15 * m * Math.pow(mn, 1.52)
+    )
+  );
+}
+
+export interface RadiativeForcingBreakdown {
+  co2Wm2: number;
+  ch4Wm2: number;
+  n2oWm2: number;
+  aerosolWm2: number;
+  albedoWm2: number;
+  totalWm2: number;
+  equilibriumWarmingC: number;
+}
+
+export function calculateRadiativeForcing(
+  co2Ppm: number,
+  ch4Ppb: number,
+  n2oPpb: number,
+  aerosolWm2: number,
+  albedoDelta: number,
+  ecsCelsius: number
+): RadiativeForcingBreakdown {
+  const safeCo2 = Math.max(150, co2Ppm);
+  const safeCh4 = Math.max(300, ch4Ppb);
+  const safeN2o = Math.max(180, n2oPpb);
+
+  const co2Wm2 = 5.35 * Math.log(safeCo2 / PHYSICAL_CONSTANTS.CO2_PREINDUSTRIAL_PPM);
+
+  const ch4Wm2 =
+    0.036 * (Math.sqrt(safeCh4) - Math.sqrt(PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB)) -
+    (methaneN2OOverlap(safeCh4, PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB) -
+      methaneN2OOverlap(
+        PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB,
+        PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB
+      ));
+
+  const n2oWm2 =
+    0.12 * (Math.sqrt(safeN2o) - Math.sqrt(PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB)) -
+    (methaneN2OOverlap(PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB, safeN2o) -
+      methaneN2OOverlap(
+        PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB,
+        PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB
+      ));
+
+  const albedoWm2 = -(PHYSICAL_CONSTANTS.SOLAR_CONSTANT_WM2 / 4) * albedoDelta;
+  const totalWm2 = co2Wm2 + ch4Wm2 + n2oWm2 + aerosolWm2 + albedoWm2;
+
+  const lambda = PHYSICAL_CONSTANTS.FORCING_2X_CO2_WM2 / Math.max(1.0, ecsCelsius);
+  const equilibriumWarmingC = totalWm2 / lambda;
+
+  return {
+    co2Wm2: round(co2Wm2, 3),
+    ch4Wm2: round(ch4Wm2, 3),
+    n2oWm2: round(n2oWm2, 3),
+    aerosolWm2: round(aerosolWm2, 3),
+    albedoWm2: round(albedoWm2, 3),
+    totalWm2: round(totalWm2, 3),
+    equilibriumWarmingC: round(equilibriumWarmingC, 3),
+  };
+}
+
+export interface TwoBoxStep {
+  year: number;
+  forcingWm2: number;
+  surfaceTempC: number;
+  deepOceanTempC: number;
+  oceanHeatZJ: number;
+  equilibriumTempC: number;
+}
+
+/**
+ * Coupled Two-Box Energy Balance Model (Held et al. 2010 / Geoffroy et al. 2013)
+ * Integrates surface mixed-layer and deep-ocean thermal reservoirs via RK2.
+ */
+export function runTwoBoxGreenhouseSimulation(params: GreenhouseParams): {
+  forcing: RadiativeForcingBreakdown;
+  series: TwoBoxStep[];
+} {
+  const forcing = calculateRadiativeForcing(
+    params.co2Ppm,
+    params.ch4Ppb,
+    params.n2oPpb,
+    params.aerosolForcingWm2,
+    params.albedoDelta,
+    params.ecsCelsius
+  );
+
+  const lambda = PHYSICAL_CONSTANTS.FORCING_2X_CO2_WM2 / Math.max(1.0, params.ecsCelsius);
+  const Cm = PHYSICAL_CONSTANTS.C_MIXED_LAYER;
+  const Cd = PHYSICAL_CONSTANTS.C_DEEP_OCEAN;
+  const gamma = PHYSICAL_CONSTANTS.OCEAN_EXCHANGE_GAMMA;
+
+  // Baseline 2025 initial state (~1.25 C surface, ~0.22 C deep ocean)
+  let ts = 1.25;
+  let td = 0.22;
+  const baseForcing2025 = 2.75; // approx net anthropogenic forcing in 2025
+  const horizon = Math.max(10, Math.min(200, Math.round(params.horizonYears)));
+  const startYear = 2025;
+  const dt = 0.25; // quarter-year steps for numerical stability
+  const stepsPerYear = Math.round(1 / dt);
+
+  const series: TwoBoxStep[] = [];
+
+  for (let yr = 0; yr <= horizon; yr++) {
+    const frac = Math.min(1, yr / Math.max(25, horizon * 0.65));
+    const currentF = baseForcing2025 + (forcing.totalWm2 - baseForcing2025) * frac;
+    const ohcZJ = (Cm * ts + Cd * td) * PHYSICAL_CONSTANTS.W_YR_M2_TO_ZJ;
+
+    series.push({
+      year: startYear + yr,
+      forcingWm2: round(currentF, 3),
+      surfaceTempC: round(ts, 3),
+      deepOceanTempC: round(td, 3),
+      oceanHeatZJ: round(ohcZJ, 1),
+      equilibriumTempC: round(currentF / lambda, 3),
+    });
+
+    for (let s = 0; s < stepsPerYear; s++) {
+      const dts1 = (currentF - lambda * ts - gamma * (ts - td)) / Cm;
+      const dtd1 = (gamma * (ts - td)) / Cd;
+      const tsMid = ts + 0.5 * dt * dts1;
+      const tdMid = td + 0.5 * dt * dtd1;
+      const dts2 = (currentF - lambda * tsMid - gamma * (tsMid - tdMid)) / Cm;
+      const dtd2 = (gamma * (tsMid - tdMid)) / Cd;
+      ts += dt * dts2;
+      td += dt * dtd2;
+    }
+  }
+
+  return { forcing, series };
+}
+
+export interface ScenarioTimelinePoint {
+  year: number;
+  emissionsGtCO2: number;
+  landUseGtCO2: number;
+  netEmissionsGtCO2: number;
+  co2Ppm: number;
+  ch4Ppb: number;
+  forcingWm2: number;
+  tempAnomalyC: number;
+  seaLevelRiseM: number;
+  renewableSharePct: number;
+  cumulativeGtCO2: number;
+}
+
+/**
+ * Integrated Scenario Simulation coupling:
+ * - Population & renewable transition emissions curve
+ * - Land-use deforestation/reforestation carbon flux
+ * - 4-pool Bern Carbon-Cycle impulse response (Joos et al. 2013)
+ * - Radiative forcing + Two-Box Energy Balance Model
+ * - Thermosteric + Ice-Sheet sea-level projection
+ */
+export function runIntegratedScenario(scenario: ScenarioParameters): {
+  timeline: ScenarioTimelinePoint[];
+  peakTempC: number;
+  temp2100C: number;
+  co22100Ppm: number;
+  seaLevel2100M: number;
+  cumulativeEmissionsGtCO2: number;
+} {
+  const startYear = scenario.startYear || 2025;
+  const duration = Math.max(15, Math.min(125, Math.round(scenario.durationYears)));
+
+  // Bern 4-pool fractions & decay lifetimes (years)
+  const a0 = 0.2173;
+  const a1 = 0.224;
+  const a2 = 0.2824;
+  const a3 = 0.2763;
+  const tau1 = 394.4;
+  const tau2 = 36.54;
+  const tau3 = 4.304;
+
+  // Initialize excess CO2 above 280 ppm (~144 ppm in 2025 => 424 ppm)
+  const initialExcessPpm = 144.0;
+  let pool0 = initialExcessPpm * 0.48;
+  let pool1 = initialExcessPpm * 0.28;
+  let pool2 = initialExcessPpm * 0.17;
+  let pool3 = initialExcessPpm * 0.07;
+
+  let ts = 1.25;
+  let td = 0.22;
+  let slrIce = 0.05; // baseline 2025 ice contribution since 1995-2014
+  let cumulativeGtCO2 = 0;
+
+  const lambda = PHYSICAL_CONSTANTS.FORCING_2X_CO2_WM2 / Math.max(1.2, scenario.ecsCelsius);
+  const Cm = PHYSICAL_CONSTANTS.C_MIXED_LAYER;
+  const Cd = PHYSICAL_CONSTANTS.C_DEEP_OCEAN;
+  const gamma = PHYSICAL_CONSTANTS.OCEAN_EXCHANGE_GAMMA;
+
+  const timeline: ScenarioTimelinePoint[] = [];
+
+  for (let i = 0; i <= duration; i++) {
+    const year = startYear + i;
+    const progressTo2050 = Math.min(1, i / 25);
+    const progressFull = i / Math.max(1, duration);
+
+    // Population scaling factor relative to 8.1B in 2025
+    const popFactor =
+      1 + ((scenario.populationBillions2050 - 8.1) / 8.1) * Math.min(1.15, i / 25);
+
+    // Renewable energy share S-curve from 30% in 2025 toward target
+    const targetRen = Math.max(15, Math.min(98, scenario.renewableAdoptionRatePct));
+    const renewableShare =
+      30 + (targetRen - 30) * (1 / (1 + Math.exp(-0.14 * (i - 15))));
+
+    // Fossil displacement factor from renewables (power + electrification ~65% of emissions)
+    const cleanDisplacement = Math.max(0.08, 1 - ((renewableShare - 30) / 100) * 0.88);
+
+    // Growth rate modulated over time
+    const growthMult = Math.pow(
+      1 + (scenario.emissionsGrowthRatePct / 100) * Math.exp(-0.022 * i),
+      i
+    );
+
+    const fossilEmissions = Math.max(
+      1.2,
+      scenario.baselineEmissionsGtCO2 * popFactor * growthMult * cleanDisplacement
+    );
+
+    // Land use flux: ~1 Mha tropical/mixed forest ~ 0.55 GtCO2
+    const landUseGtCO2 = scenario.deforestationRateMhaYr * 0.55 * (1 - 0.15 * progressFull);
+    const netEmissions = Math.max(-8, fossilEmissions + landUseGtCO2);
+    cumulativeGtCO2 += Math.max(0, netEmissions);
+
+    const co2Ppm = PHYSICAL_CONSTANTS.CO2_PREINDUSTRIAL_PPM + pool0 + pool1 + pool2 + pool3;
+
+    // CH4 trajectory from 1925 ppb in 2025
+    const ch4Ppb = Math.max(
+      900,
+      1925 * (1 - (scenario.methaneReductionPct / 100) * progressTo2050) +
+        (scenario.emissionsGrowthRatePct > 1.2 ? 120 * progressFull : 0)
+    );
+    const n2oPpb = 336 + 22 * progressFull * cleanDisplacement;
+
+    // Aerosol forcing gradually cleans up as fossil fuels decline (-0.55 -> -0.15 W/m2)
+    const aerosolWm2 = -0.55 * cleanDisplacement - 0.08;
+
+    const forcing = calculateRadiativeForcing(
+      co2Ppm,
+      ch4Ppb,
+      n2oPpb,
+      aerosolWm2,
+      scenario.albedoShift,
+      scenario.ecsCelsius
+    );
+
+    // Sea-level rise: thermosteric from ocean heat + dynamic ice melt
+    const ohcDelta = Math.max(0, (Cm * ts + Cd * td) * PHYSICAL_CONSTANTS.W_YR_M2_TO_ZJ - 380);
+    const slrThermosteric = ohcDelta * 0.00012; // ~0.12 m per 1000 ZJ
+    const totalSlr = Math.max(0, slrThermosteric + slrIce);
+
+    timeline.push({
+      year,
+      emissionsGtCO2: round(fossilEmissions, 2),
+      landUseGtCO2: round(landUseGtCO2, 2),
+      netEmissionsGtCO2: round(netEmissions, 2),
+      co2Ppm: round(co2Ppm, 1),
+      ch4Ppb: round(ch4Ppb, 0),
+      forcingWm2: round(forcing.totalWm2, 2),
+      tempAnomalyC: round(ts, 2),
+      seaLevelRiseM: round(totalSlr, 3),
+      renewableSharePct: round(renewableShare, 1),
+      cumulativeGtCO2: round(cumulativeGtCO2, 0),
+    });
+
+    // Advance Carbon Cycle (1 year step)
+    const emittedPpm = netEmissions / PHYSICAL_CONSTANTS.GTCO2_PER_PPM;
+    pool0 = Math.max(0, pool0 + a0 * emittedPpm);
+    pool1 = Math.max(0, pool1 * Math.exp(-1 / tau1) + a1 * emittedPpm);
+    pool2 = Math.max(0, pool2 * Math.exp(-1 / tau2) + a2 * emittedPpm);
+    pool3 = Math.max(0, pool3 * Math.exp(-1 / tau3) + a3 * emittedPpm);
+
+    // Advance Two-Box EBM (4 substeps per year)
+    const dt = 0.25;
+    for (let s = 0; s < 4; s++) {
+      const dts1 = (forcing.totalWm2 - lambda * ts - gamma * (ts - td)) / Cm;
+      const dtd1 = (gamma * (ts - td)) / Cd;
+      const tsMid = ts + 0.5 * dt * dts1;
+      const tdMid = td + 0.5 * dt * dtd1;
+      ts += dt * ((forcing.totalWm2 - lambda * tsMid - gamma * (tsMid - tdMid)) / Cm);
+      td += dt * ((gamma * (tsMid - tdMid)) / Cd);
+    }
+
+    // Advance Ice-Sheet melt rate (mm/yr -> m/yr)
+    const meltRateMPerYr =
+      (0.0012 * Math.max(0, ts) + 0.0014 * Math.pow(Math.max(0, ts - 1.2), 1.45));
+    slrIce += meltRateMPerYr;
+  }
+
+  const last = timeline[timeline.length - 1];
+  const peakTempC = Math.max(...timeline.map((p) => p.tempAnomalyC));
+
+  return {
+    timeline,
+    peakTempC: round(peakTempC, 2),
+    temp2100C: last.tempAnomalyC,
+    co22100Ppm: last.co2Ppm,
+    seaLevel2100M: last.seaLevelRiseM,
+    cumulativeEmissionsGtCO2: last.cumulativeGtCO2,
+  };
+}
+
+/**
+ * Module 4: Carbon Emissions Calculator (IPCC/EPA emission factors)
+ */
+export interface CarbonFootprintReport {
+  householdKg: number;
+  transportKg: number;
+  dietKg: number;
+  industrialKg: number;
+  grossTotalTons: number;
+  renewableOffsetTons: number;
+  netTotalTons: number;
+  perCapitaBenchmarkTons: number;
+  breakdown: { category: string; tons: number; sharePct: number }[];
+  comparisonScenarios: { label: string; tons: number }[];
+}
+
+export function calculateCarbonFootprint(state: CarbonCalculatorState): CarbonFootprintReport {
+  const annualKwh = state.electricityKwhPerMonth * 12;
+  const electricityKg = annualKwh * state.gridIntensityKgPerKwh;
+  // 1 therm natural gas = 5.3 kg CO2; heat pump cuts heating carbon by ~65%
+  const heatingBaseKg = state.naturalGasThermsPerMonth * 12 * 5.3;
+  const heatingKg = state.heatPumpConversion ? heatingBaseKg * 0.35 : heatingBaseKg;
+  const householdKg = electricityKg + heatingKg;
+
+  // Vehicle emission factors (kg CO2 / km)
+  const vehicleFactor =
+    state.vehicleType === 'gasoline'
+      ? 0.192
+      : state.vehicleType === 'hybrid'
+      ? 0.115
+      : 0.16 * state.gridIntensityKgPerKwh; // EV ~0.16 kWh/km
+  const carKg = state.carKmPerYear * vehicleFactor;
+  const transitKg = state.publicTransitKmPerYear * 0.045;
+  const flightsKg = state.shortFlightsPerYear * 255 + state.longFlightsPerYear * 1120;
+  const transportKg = carKg + transitKg + flightsKg;
+
+  const dietMap: Record<CarbonCalculatorState['dietType'], number> = {
+    high_meat: 3300,
+    moderate: 2100,
+    vegetarian: 1550,
+    vegan: 1050,
+  };
+  const dietKg = dietMap[state.dietType];
+
+  // Industrial: steel (~1.85 tCO2/t), cement (~0.82 tCO2/t), industrial power
+  const industrialKg =
+    state.industrialSteelTons * 1850 +
+    state.industrialCementTons * 820 +
+    state.industrialElectricityMwh * 1000 * state.gridIntensityKgPerKwh;
+
+  const grossTotalKg = householdKg + transportKg + dietKg + industrialKg;
+  const solarOffsetKg =
+    (electricityKg + state.industrialElectricityMwh * 1000 * state.gridIntensityKgPerKwh) *
+    (Math.min(100, Math.max(0, state.solarOffsetPct)) / 100);
+  const netTotalKg = Math.max(0, grossTotalKg - solarOffsetKg);
+
+  const grossTotalTons = grossTotalKg / 1000;
+  const renewableOffsetTons = solarOffsetKg / 1000;
+  const netTotalTons = netTotalKg / 1000;
+
+  const denom = Math.max(0.001, grossTotalTons);
+  const breakdown = [
+    { category: 'Household Energy', tons: round(householdKg / 1000, 2), sharePct: round((householdKg / 1000 / denom) * 100, 1) },
+    { category: 'Transportation', tons: round(transportKg / 1000, 2), sharePct: round((transportKg / 1000 / denom) * 100, 1) },
+    { category: 'Food & Diet', tons: round(dietKg / 1000, 2), sharePct: round((dietKg / 1000 / denom) * 100, 1) },
+    { category: 'Industrial Operations', tons: round(industrialKg / 1000, 2), sharePct: round((industrialKg / 1000 / denom) * 100, 1) },
+  ];
+
+  // Renewable electrification comparison
+  const allRenewableHouseholdTons = ((annualKwh * 0.04) + (heatingBaseKg * 0.25)) / 1000;
+  const evTransportTons = ((state.carKmPerYear * 0.16 * 0.05) + transitKg + flightsKg * 0.7) / 1000;
+
+  return {
+    householdKg: round(householdKg, 1),
+    transportKg: round(transportKg, 1),
+    dietKg: round(dietKg, 1),
+    industrialKg: round(industrialKg, 1),
+    grossTotalTons: round(grossTotalTons, 2),
+    renewableOffsetTons: round(renewableOffsetTons, 2),
+    netTotalTons: round(netTotalTons, 2),
+    perCapitaBenchmarkTons: 4.7,
+    breakdown,
+    comparisonScenarios: [
+      { label: 'Current Profile (Gross)', tons: round(grossTotalTons, 2) },
+      { label: 'With Configured Offsets', tons: round(netTotalTons, 2) },
+      {
+        label: '80% Clean Grid + EV',
+        tons: round(
+          allRenewableHouseholdTons + evTransportTons + dietKg / 1000 + (industrialKg * 0.65) / 1000,
+          2
+        ),
+      },
+      { label: 'Global Per-Capita Avg', tons: 4.7 },
+      { label: '2050 Sustainable Target', tons: 2.0 },
+    ],
+  };
+}
+
+/**
+ * Module 5: Ocean Warming & Sea-Level Rise Lab
+ */
+export interface OceanSimulationPoint {
+  year: number;
+  oceanTempC: number;
+  oceanHeatZJ: number;
+  thermostericM: number;
+  glaciersM: number;
+  greenlandM: number;
+  antarcticaM: number;
+  totalRiseM: number;
+  surgePeakM: number;
+}
+
+export function runOceanSeaLevelSimulation(params: OceanParams): {
+  series: OceanSimulationPoint[];
+  total2100M: number;
+  coastalExceedanceYear: number | null;
+  inundationMarginM: number;
+} {
+  const series: OceanSimulationPoint[] = [];
+  let therm = 0.03;
+  let glac = 0.02;
+  let greenland = 0.015;
+  let antarctica = 0.01;
+  let coastalExceedanceYear: number | null = null;
+
+  for (let i = 0; i <= 75; i++) {
+    const year = 2025 + i;
+    const f = i / 75;
+    // Smooth warming trajectory from 1.25 C toward warming2100C
+    const temp = 1.25 + (params.warming2100C - 1.25) * Math.pow(f, 1.12);
+    const oceanSurfaceTemp = 0.88 * temp;
+    const ohcZJ = 380 + 260 * (temp - 1.0) * (1 + 0.7 * f) * (params.ecsCelsius / 3.0);
+
+    // Annual increments (m/yr)
+    const dTherm = 0.0014 + 0.0015 * Math.max(0, temp - 0.8);
+    const dGlac = 0.0009 * params.glacierMeltFactor * Math.max(0.2, temp) * (1 - 0.3 * f);
+    const dGreen =
+      0.0007 * params.greenlandSensitivity * Math.pow(Math.max(0, temp - 0.7), 1.35);
+    const dAnt =
+      0.00045 *
+      params.antarcticInstability *
+      (Math.pow(Math.max(0, temp - 1.1), 1.65) + (temp > 2.2 ? 0.0018 * (temp - 2.2) : 0));
+
+    if (i > 0) {
+      therm += dTherm;
+      glac += dGlac;
+      greenland += dGreen;
+      antarctica += dAnt;
+    }
+
+    const totalRiseM = therm + glac + greenland + antarctica;
+    const surgePeakM = totalRiseM + params.stormSurgeMeters * (1 + 0.06 * Math.max(0, temp - 1.2));
+
+    if (coastalExceedanceYear === null && surgePeakM >= params.coastalElevationMeters) {
+      coastalExceedanceYear = year;
+    }
+
+    series.push({
+      year,
+      oceanTempC: round(oceanSurfaceTemp, 2),
+      oceanHeatZJ: round(ohcZJ, 0),
+      thermostericM: round(therm, 3),
+      glaciersM: round(glac, 3),
+      greenlandM: round(greenland, 3),
+      antarcticaM: round(antarctica, 3),
+      totalRiseM: round(totalRiseM, 3),
+      surgePeakM: round(surgePeakM, 3),
+    });
+  }
+
+  const last = series[series.length - 1];
+  return {
+    series,
+    total2100M: last.totalRiseM,
+    coastalExceedanceYear,
+    inundationMarginM: round(params.coastalElevationMeters - last.surgePeakM, 2),
+  };
+}
+
+/**
+ * Module 6: Rainfall & Precipitation Lab
+ * Clausius-Clapeyron moisture scaling + Thornthwaite-style PET & SPEI-like index
+ */
+export interface MonthlyPrecipitationPoint {
+  month: string;
+  baselineMm: number;
+  projectedMm: number;
+  petMm: number;
+  waterBalanceMm: number;
+  anomalyPct: number;
+}
+
+const REGION_SEASONAL_PROFILES: Record<
+  PrecipitationParams['region'],
+  { weights: number[]; warmingShiftPctPerC: number; basePetMm: number[]; label: string }
+> = {
+  temperate: {
+    weights: [0.078, 0.068, 0.079, 0.082, 0.091, 0.095, 0.092, 0.089, 0.084, 0.084, 0.08, 0.078],
+    warmingShiftPctPerC: 2.2,
+    basePetMm: [18, 22, 38, 62, 92, 118, 128, 115, 82, 52, 28, 19],
+    label: 'Temperate Mid-Latitude',
+  },
+  mediterranean: {
+    weights: [0.145, 0.125, 0.105, 0.075, 0.045, 0.018, 0.008, 0.012, 0.048, 0.105, 0.148, 0.166],
+    warmingShiftPctPerC: -6.8,
+    basePetMm: [28, 35, 58, 86, 125, 162, 185, 174, 126, 82, 46, 30],
+    label: 'Mediterranean Subtropical',
+  },
+  monsoon: {
+    weights: [0.018, 0.02, 0.028, 0.042, 0.085, 0.175, 0.225, 0.195, 0.125, 0.052, 0.02, 0.015],
+    warmingShiftPctPerC: 5.8,
+    basePetMm: [65, 78, 115, 145, 162, 138, 118, 114, 115, 108, 84, 68],
+    label: 'South Asian Monsoon',
+  },
+  arid: {
+    weights: [0.11, 0.11, 0.095, 0.065, 0.045, 0.03, 0.06, 0.085, 0.075, 0.09, 0.11, 0.125],
+    warmingShiftPctPerC: -5.4,
+    basePetMm: [55, 72, 112, 152, 198, 232, 245, 225, 178, 128, 82, 58],
+    label: 'Semi-Arid Continental',
+  },
+  tropical: {
+    weights: [0.095, 0.092, 0.098, 0.095, 0.088, 0.075, 0.065, 0.068, 0.076, 0.082, 0.084, 0.082],
+    warmingShiftPctPerC: 4.5,
+    basePetMm: [115, 118, 124, 122, 120, 116, 118, 124, 125, 122, 118, 116],
+    label: 'Equatorial Tropical',
+  },
+  boreal: {
+    weights: [0.062, 0.052, 0.055, 0.06, 0.082, 0.112, 0.135, 0.128, 0.105, 0.085, 0.066, 0.058],
+    warmingShiftPctPerC: 6.4,
+    basePetMm: [2, 4, 12, 34, 72, 108, 120, 96, 56, 24, 8, 3],
+    label: 'High-Latitude Boreal',
+  },
+};
+
+export function runPrecipitationSimulation(params: PrecipitationParams): {
+  monthly: MonthlyPrecipitationPoint[];
+  annualBaselineMm: number;
+  annualProjectedMm: number;
+  annualPetMm: number;
+  droughtIndexSpei: number;
+  droughtClassification: string;
+  extremeRainfallBoostPct: number;
+  regionLabel: string;
+} {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const profile = REGION_SEASONAL_PROFILES[params.region];
+  const warmingDelta = Math.max(0, params.warmingC - 1.0);
+  // Clausius-Clapeyron extreme precipitation scaling (~7% per C)
+  const extremeRainfallBoostPct = round((Math.pow(1.07, params.warmingC) - 1) * 100, 1);
+
+  let annualProjected = 0;
+  let annualPet = 0;
+
+  const monthly: MonthlyPrecipitationPoint[] = months.map((month, idx) => {
+    const baselineMm = params.baselineAnnualMm * profile.weights[idx];
+    // Dry months dry further under drought factor, wet months intensify
+    const isDrySeason = profile.weights[idx] < 0.07;
+    const seasonalMod = isDrySeason
+      ? -params.droughtIntensityFactor * 6.5 * warmingDelta
+      : profile.warmingShiftPctPerC * warmingDelta;
+    const projectedMm = Math.max(2, baselineMm * (1 + seasonalMod / 100));
+    const petMm =
+      profile.basePetMm[idx] * (1 + 0.055 * params.evaporationSensitivity * params.warmingC);
+
+    annualProjected += projectedMm;
+    annualPet += petMm;
+
+    return {
+      month,
+      baselineMm: round(baselineMm, 1),
+      projectedMm: round(projectedMm, 1),
+      petMm: round(petMm, 1),
+      waterBalanceMm: round(projectedMm - petMm, 1),
+      anomalyPct: round(((projectedMm - baselineMm) / Math.max(1, baselineMm)) * 100, 1),
+    };
+  });
+
+  // Simplified standardized water balance proxy (SPEI-like)
+  const baselineBalance = params.baselineAnnualMm - profile.basePetMm.reduce((a, b) => a + b, 0);
+  const projectedBalance = annualProjected - annualPet;
+  const spei = clamp((projectedBalance - baselineBalance) / 260, -3.0, 2.5);
+
+  let droughtClassification = 'Near Normal';
+  if (spei <= -2.0) droughtClassification = 'Extreme Drought Risk';
+  else if (spei <= -1.3) droughtClassification = 'Severe Drought Risk';
+  else if (spei <= -0.7) droughtClassification = 'Moderate Moisture Deficit';
+  else if (spei >= 0.8) droughtClassification = 'Elevated Wet Anomaly';
+
+  return {
+    monthly,
+    annualBaselineMm: round(params.baselineAnnualMm, 0),
+    annualProjectedMm: round(annualProjected, 0),
+    annualPetMm: round(annualPet, 0),
+    droughtIndexSpei: round(spei, 2),
+    droughtClassification,
+    extremeRainfallBoostPct,
+    regionLabel: profile.label,
+  };
+}
+
+/**
+ * Module 7: Synoptic Weather Calculations (Magnus-Tetens Dew Point & Heat Index)
+ */
+export function calculateDewPointC(tempC: number, relativeHumidityPct: number): number {
+  const rh = clamp(relativeHumidityPct, 1, 100);
+  const a = 17.625;
+  const b = 243.04;
+  const alpha = Math.log(rh / 100) + (a * tempC) / (b + tempC);
+  return round((b * alpha) / (a - alpha), 1);
+}
+
+export function calculateApparentTempC(tempC: number, rhPct: number, windMs: number): number {
+  const e = (rhPct / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
+  return round(tempC + 0.33 * e - 0.7 * windMs - 4.0, 1);
+}
+
+/**
+ * Module 8: Deforestation & Reforestation Biomass Simulator
+ */
+export interface ForestSimulationPoint {
+  year: number;
+  forestAreaMha: number;
+  canopyCoverPct: number;
+  carbonStockGtC: number;
+  annualFluxGtCO2: number; // positive = emission, negative = sequestration
+  cumulativeNetGtCO2: number;
+}
+
+const BIOME_CARBON_DENSITY_TC_HA: Record<
+  DeforestationParams['biome'],
+  { biomass: number; soil: number; regrowthRate: number; label: string }
+> = {
+  tropical: { biomass: 210, soil: 75, regrowthRate: 0.068, label: 'Tropical Moist Forest' },
+  temperate: { biomass: 135, soil: 105, regrowthRate: 0.048, label: 'Temperate Broadleaf Forest' },
+  boreal: { biomass: 72, soil: 165, regrowthRate: 0.028, label: 'Boreal Coniferous Forest' },
+};
+
+export function runDeforestationSimulation(params: DeforestationParams): {
+  series: ForestSimulationPoint[];
+  netAreaChangeMha: number;
+  netCarbonDeltaGtCO2: number;
+  biomeLabel: string;
+} {
+  const biome = BIOME_CARBON_DENSITY_TC_HA[params.biome];
+  const horizon = Math.max(10, Math.min(100, Math.round(params.horizonYears)));
+  let matureArea = params.initialForestAreaMha;
+  const cohorts: { areaMha: number; age: number }[] = [];
+  const initialTotalDensity = biome.biomass + biome.soil; // tC/ha
+  let cumulativeNetGtCO2 = 0;
+
+  const series: ForestSimulationPoint[] = [];
+
+  for (let i = 0; i <= horizon; i++) {
+    const year = 2025 + i;
+    // Compute cohort biomass via Chapman-Richards growth curve
+    let regrownCarbonGtC = 0;
+    let regrownArea = 0;
+    for (const c of cohorts) {
+      regrownArea += c.areaMha;
+      const frac = Math.pow(1 - Math.exp(-biome.regrowthRate * c.age), 1.35);
+      // 1 Mha * tC/ha = 1e6 tC = 0.001 GtC
+      regrownCarbonGtC += c.areaMha * (biome.biomass * frac + biome.soil * 0.72) * 0.001;
+    }
+
+    const totalArea = matureArea + regrownArea;
+    const matureCarbonGtC = matureArea * initialTotalDensity * 0.001;
+    const totalCarbonGtC = matureCarbonGtC + regrownCarbonGtC;
+
+    // Annual flux calculation
+    const clearingCarbonLossGtC =
+      Math.min(matureArea, params.annualClearingMha) *
+      (biome.biomass + biome.soil * (1 - params.soilCarbonRetentionPct / 100)) *
+      0.001;
+
+    // Annual incremental growth across cohorts
+    let growthSequestrationGtC = 0;
+    for (const c of cohorts) {
+      const fNow = Math.pow(1 - Math.exp(-biome.regrowthRate * c.age), 1.35);
+      const fNext = Math.pow(1 - Math.exp(-biome.regrowthRate * (c.age + 1)), 1.35);
+      growthSequestrationGtC += c.areaMha * biome.biomass * (fNext - fNow) * 0.001;
+    }
+
+    const annualFluxGtCO2 =
+      (clearingCarbonLossGtC - growthSequestrationGtC) * PHYSICAL_CONSTANTS.CO2_TO_C_RATIO;
+    if (i > 0) cumulativeNetGtCO2 += annualFluxGtCO2;
+
+    series.push({
+      year,
+      forestAreaMha: round(totalArea, 2),
+      canopyCoverPct: round(
+        clamp((totalArea / Math.max(1, params.initialForestAreaMha)) * 100, 0, 160),
+        1
+      ),
+      carbonStockGtC: round(totalCarbonGtC, 3),
+      annualFluxGtCO2: round(annualFluxGtCO2, 3),
+      cumulativeNetGtCO2: round(cumulativeNetGtCO2, 2),
+    });
+
+    // Advance 1 year
+    matureArea = Math.max(0, matureArea - params.annualClearingMha);
+    for (const c of cohorts) c.age += 1;
+    if (params.annualReforestationMha > 0) {
+      cohorts.push({ areaMha: params.annualReforestationMha, age: 1 });
+    }
+  }
+
+  const last = series[series.length - 1];
+  return {
+    series,
+    netAreaChangeMha: round(last.forestAreaMha - params.initialForestAreaMha, 2),
+    netCarbonDeltaGtCO2: round(last.cumulativeNetGtCO2, 2),
+    biomeLabel: biome.label,
+  };
+}
+
+/**
+ * Module 9: Renewable Energy Grid Simulator
+ */
+export interface RenewableSimulationPoint {
+  year: number;
+  demandTwh: number;
+  solarTwh: number;
+  windTwh: number;
+  fossilTwh: number;
+  renewableSharePct: number;
+  avoidedMtCO2: number;
+  blendedLcoeUsdMwh: number;
+}
+
+export function runRenewableSimulation(params: RenewableParams): {
+  series: RenewableSimulationPoint[];
+  finalRenewableSharePct: number;
+  cumulativeAvoidedGtCO2: number;
+  curtailmentRiskPct: number;
+  finalLcoeUsdMwh: number;
+} {
+  const horizon = Math.max(5, Math.min(50, Math.round(params.horizonYears)));
+  const hoursPerYear = 8760;
+  const series: RenewableSimulationPoint[] = [];
+  let cumulativeAvoidedMt = 0;
+
+  for (let i = 0; i <= horizon; i++) {
+    const year = 2025 + i;
+    const f = i / Math.max(1, horizon);
+    const demandTwh = params.annualDemandTwh * Math.pow(1 + params.demandGrowthPctYr / 100, i);
+
+    // Ramp deployed capacity smoothly from 25% baseline to target capacity
+    const ramp = 0.25 + 0.75 * f;
+    const solarGw = params.solarCapacityGw * ramp;
+    const windGw = params.windCapacityGw * ramp;
+
+    // GW * 8760 h * CF / 1000 = TWh
+    const rawSolarTwh = (solarGw * hoursPerYear * (params.solarCapacityFactorPct / 100)) / 1000;
+    const rawWindTwh = (windGw * hoursPerYear * (params.windCapacityFactorPct / 100)) / 1000;
+
+    // Storage improves utilization of variable renewables
+    const dailyDemandGwh = (demandTwh * 1000) / 365;
+    const storageHoursCoverage = params.batteryStorageGwh / Math.max(1, dailyDemandGwh / 24);
+    const integrationCap = Math.min(0.98, 0.76 + 0.025 * Math.min(10, storageHoursCoverage));
+
+    const usableCleanTwh = Math.min(demandTwh * integrationCap, rawSolarTwh + rawWindTwh);
+    const ratio = rawSolarTwh + rawWindTwh > 0 ? usableCleanTwh / (rawSolarTwh + rawWindTwh) : 1;
+    const solarTwh = rawSolarTwh * ratio;
+    const windTwh = rawWindTwh * ratio;
+    const fossilTwh = Math.max(0, demandTwh - usableCleanTwh);
+    const renewableSharePct = (usableCleanTwh / Math.max(1, demandTwh)) * 100;
+
+    // 1 TWh = 1e9 kWh; kg/kWh * 1e9 / 1e9 = MtCO2
+    const avoidedMtCO2 = usableCleanTwh * params.fossilGridIntensityKgKwh;
+    cumulativeAvoidedMt += avoidedMtCO2;
+
+    // Learning-curve LCOE ($/MWh)
+    const solarLcoe = 38 * Math.pow(0.982, i);
+    const windLcoe = 44 * Math.pow(0.988, i);
+    const fossilLcoe = 78 * Math.pow(1.012, i);
+    const storageAdder = (params.batteryStorageGwh / Math.max(1, demandTwh)) * 18;
+    const blendedLcoe =
+      (solarTwh * solarLcoe + windTwh * windLcoe + fossilTwh * fossilLcoe) /
+        Math.max(1, demandTwh) +
+      storageAdder;
+
+    series.push({
+      year,
+      demandTwh: round(demandTwh, 1),
+      solarTwh: round(solarTwh, 1),
+      windTwh: round(windTwh, 1),
+      fossilTwh: round(fossilTwh, 1),
+      renewableSharePct: round(renewableSharePct, 1),
+      avoidedMtCO2: round(avoidedMtCO2, 1),
+      blendedLcoeUsdMwh: round(blendedLcoe, 1),
+    });
+  }
+
+  const last = series[series.length - 1];
+  const rawMaxTwh =
+    ((params.solarCapacityGw * params.solarCapacityFactorPct +
+      params.windCapacityGw * params.windCapacityFactorPct) *
+      8.76) /
+    100;
+  const curtailmentRiskPct =
+    rawMaxTwh > last.demandTwh * 0.9
+      ? clamp(((rawMaxTwh - last.demandTwh * 0.9) / rawMaxTwh) * 100 - params.batteryStorageGwh * 0.12, 0, 35)
+      : 1.5;
+
+  return {
+    series,
+    finalRenewableSharePct: last.renewableSharePct,
+    cumulativeAvoidedGtCO2: round(cumulativeAvoidedMt / 1000, 2),
+    curtailmentRiskPct: round(curtailmentRiskPct, 1),
+    finalLcoeUsdMwh: last.blendedLcoeUsdMwh,
+  };
+}
+
+/**
+ * Module 11: Biodiversity & Ecosystem Impact Explorer
+ * Species-Area Relationship S/S0 = (A/A0)^z + thermal & acidification vulnerability
+ */
+export interface BiomeBiodiversityResult {
+  biome: string;
+  habitatIntactPct: number;
+  thermalSuitabilityPct: number;
+  speciesRetentionPct: number;
+  riskTier: 'Low' | 'Moderate' | 'High' | 'Critical';
+  keyIndicator: string;
+}
+
+export function runBiodiversityModel(params: BiodiversityParams): {
+  biomes: BiomeBiodiversityResult[];
+  meanSpeciesIndex: number;
+  atRiskBiomeCount: number;
+} {
+  const definitions = [
+    { name: 'Tropical Coral Reefs', thermalThreshold: 1.4, thermalSlope: 46, phWeight: 95, z: 0.28, indicator: 'Calcification & bleaching frequency' },
+    { name: 'Arctic Tundra & Sea Ice', thermalThreshold: 1.6, thermalSlope: 32, phWeight: 10, z: 0.24, indicator: 'Permafrost & sea-ice obligate fauna' },
+    { name: 'Tropical Rainforest', thermalThreshold: 2.0, thermalSlope: 24, phWeight: 0, z: 0.3, indicator: 'Canopy endemic species richness' },
+    { name: 'Alpine & Montane Meadows', thermalThreshold: 1.5, thermalSlope: 34, phWeight: 0, z: 0.27, indicator: 'Upslope range contraction' },
+    { name: 'Temperate Broadleaf Forest', thermalThreshold: 2.4, thermalSlope: 18, phWeight: 0, z: 0.22, indicator: 'Phenological mismatch & migration' },
+    { name: 'Coastal Wetlands & Mangroves', thermalThreshold: 1.9, thermalSlope: 22, phWeight: 25, z: 0.26, indicator: 'Estuarine salinity & tidal nursery area' },
+  ];
+
+  const effectiveHabitatLoss =
+    params.habitatLossPct * (1 - 0.55 * (params.conservationProtectionPct / 100));
+
+  const biomes: BiomeBiodiversityResult[] = definitions.map((b) => {
+    const intactFrac = clamp(1 - effectiveHabitatLoss / 100, 0.1, 1);
+    const sarRetention = Math.pow(intactFrac, b.z) * 100;
+
+    const excessTemp = Math.max(0, params.warmingC - b.thermalThreshold * 0.65);
+    const thermalLoss = clamp(excessTemp * b.thermalSlope * 0.72, 0, 88);
+    const phLoss = clamp(params.oceanPhDrop * b.phWeight, 0, 45);
+    const thermalSuitabilityPct = clamp(100 - thermalLoss - phLoss, 8, 100);
+
+    const speciesRetentionPct = clamp((sarRetention * thermalSuitabilityPct) / 100, 6, 100);
+
+    let riskTier: BiomeBiodiversityResult['riskTier'] = 'Low';
+    if (speciesRetentionPct < 45) riskTier = 'Critical';
+    else if (speciesRetentionPct < 65) riskTier = 'High';
+    else if (speciesRetentionPct < 82) riskTier = 'Moderate';
+
+    return {
+      biome: b.name,
+      habitatIntactPct: round(intactFrac * 100, 1),
+      thermalSuitabilityPct: round(thermalSuitabilityPct, 1),
+      speciesRetentionPct: round(speciesRetentionPct, 1),
+      riskTier,
+      keyIndicator: b.indicator,
+    };
+  });
+
+  const meanSpeciesIndex = round(
+    biomes.reduce((acc, b) => acc + b.speciesRetentionPct, 0) / biomes.length,
+    1
+  );
+  const atRiskBiomeCount = biomes.filter(
+    (b) => b.riskTier === 'High' || b.riskTier === 'Critical'
+  ).length;
+
+  return { biomes, meanSpeciesIndex, atRiskBiomeCount };
+}
+
+/**
+ * Module 14: Multi-Hazard Climate Risk Assessment
+ */
+export interface HazardScore {
+  hazard: string;
+  exposureIndex: number; // 0-100
+  mitigatedIndex: number; // 0-100 after adaptation
+  level: 'Low' | 'Moderate' | 'Elevated' | 'Severe';
+  primaryDriver: string;
+}
+
+export function runClimateRiskAssessment(params: RiskAssessmentParams): {
+  hazards: HazardScore[];
+  compositeUnmitigated: number;
+  compositeMitigated: number;
+  extremeHeatDaysPerYear: number;
+} {
+  const adaptFactor = 1 - (params.adaptationInvestmentPct / 100) * 0.45;
+  const urbanBoost = 0.75 + 0.5 * params.urbanDensityIndex;
+
+  const rawHeat = clamp((params.warmingC - 0.6) * 29 * urbanBoost, 8, 98);
+  const rawDrought = clamp(
+    (params.warmingC * 22 + Math.max(0, -params.precipitationShiftPct) * 2.1),
+    6,
+    96
+  );
+  const rawFlood = clamp(
+    (params.warmingC * 16 + Math.max(0, params.precipitationShiftPct) * 1.9) * urbanBoost,
+    8,
+    95
+  );
+  const rawCoastal = clamp(params.seaLevelRiseM * 78 + params.warmingC * 9, 5, 99);
+  const rawWildfire = clamp(
+    params.warmingC * 24 + Math.max(0, -params.precipitationShiftPct) * 1.4,
+    8,
+    97
+  );
+
+  const classify = (score: number): HazardScore['level'] => {
+    if (score >= 75) return 'Severe';
+    if (score >= 52) return 'Elevated';
+    if (score >= 30) return 'Moderate';
+    return 'Low';
+  };
+
+  const items = [
+    { hazard: 'Extreme Heat Stress', raw: rawHeat, driver: 'Wet-bulb & urban heat island amplification' },
+    { hazard: 'Agricultural Drought', raw: rawDrought, driver: 'Evaporative demand & soil moisture deficit' },
+    { hazard: 'Inland Pluvial Flooding', raw: rawFlood, driver: 'Clausius-Clapeyron extreme rainfall runoff' },
+    { hazard: 'Coastal Surge & Inundation', raw: rawCoastal, driver: 'Mean sea-level rise + storm tide' },
+    { hazard: 'Wildfire Weather Exposure', raw: rawWildfire, driver: 'Vapor pressure deficit & dry-season length' },
+  ];
+
+  const hazards: HazardScore[] = items.map((item) => {
+    const mitigated = clamp(item.raw * adaptFactor, 4, 96);
+    return {
+      hazard: item.hazard,
+      exposureIndex: round(item.raw, 1),
+      mitigatedIndex: round(mitigated, 1),
+      level: classify(mitigated),
+      primaryDriver: item.driver,
+    };
+  });
+
+  const compositeUnmitigated = round(
+    hazards.reduce((s, h) => s + h.exposureIndex, 0) / hazards.length,
+    1
+  );
+  const compositeMitigated = round(
+    hazards.reduce((s, h) => s + h.mitigatedIndex, 0) / hazards.length,
+    1
+  );
+  const extremeHeatDaysPerYear = Math.round(
+    clamp(6 + Math.pow(Math.max(0, params.warmingC), 2.15) * 9.5 * urbanBoost, 4, 145)
+  );
+
+  return {
+    hazards,
+    compositeUnmitigated,
+    compositeMitigated,
+    extremeHeatDaysPerYear,
+  };
+}
+
+/**
+ * Statistical Analysis Toolkit: OLS Linear Regression, Exponential Fit, Moving Averages, Z-Score Anomalies
+ */
+export function computeLinearRegression(xs: number[], ys: number[]): LinearRegressionResult {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 2) {
+    return { slope: 0, intercept: 0, rSquared: 0, standardError: 0, trendPerDecade: 0 };
+  }
+
+  let sumX = 0;
+  let sumY = 0;
+  for (let i = 0; i < n; i++) {
+    sumX += xs[i];
+    sumY += ys[i];
+  }
+  const meanX = sumX / n;
+  const meanY = sumY / n;
+
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - meanX;
+    const dy = ys[i] - meanY;
+    sxx += dx * dx;
+    sxy += dx * dy;
+    syy += dy * dy;
+  }
+
+  const slope = sxx > 0 ? sxy / sxx : 0;
+  const intercept = meanY - slope * meanX;
+  const rSquared = sxx > 0 && syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+
+  let sse = 0;
+  for (let i = 0; i < n; i++) {
+    const resid = ys[i] - (slope * xs[i] + intercept);
+    sse += resid * resid;
+  }
+  const standardError = n > 2 ? Math.sqrt(sse / (n - 2)) : 0;
+
+  return {
+    slope: round(slope, 5),
+    intercept: round(intercept, 4),
+    rSquared: round(rSquared, 4),
+    standardError: round(standardError, 4),
+    trendPerDecade: round(slope * 10, 4),
+  };
+}
+
+export function computeSummaryStatistics(values: number[]): SummaryStatistics {
+  if (values.length === 0) {
+    return { count: 0, mean: 0, median: 0, stdDev: 0, min: 0, max: 0, p10: 0, p90: 0 };
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const n = sorted.length;
+  const mean = sorted.reduce((a, b) => a + b, 0) / n;
+  const variance = sorted.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / n;
+  const median = n % 2 === 0 ? (sorted[n / 2 - 1] + sorted[n / 2]) / 2 : sorted[Math.floor(n / 2)];
+  const p10 = sorted[Math.floor(0.1 * (n - 1))];
+  const p90 = sorted[Math.floor(0.9 * (n - 1))];
+
+  return {
+    count: n,
+    mean: round(mean, 3),
+    median: round(median, 3),
+    stdDev: round(Math.sqrt(variance), 3),
+    min: round(sorted[0], 3),
+    max: round(sorted[n - 1], 3),
+    p10: round(p10, 3),
+    p90: round(p90, 3),
+  };
+}
+
+export function computeMovingAverage(values: number[], windowSize: number): (number | null)[] {
+  const w = Math.max(1, Math.round(windowSize));
+  return values.map((_, idx) => {
+    if (idx < w - 1) return null;
+    let sum = 0;
+    for (let j = idx - w + 1; j <= idx; j++) sum += values[j];
+    return round(sum / w, 3);
+  });
+}
+
+export function detectAnomalies(
+  values: number[],
+  zThreshold = 1.8
+): { index: number; value: number; zScore: number }[] {
+  const stats = computeSummaryStatistics(values);
+  if (stats.stdDev < 1e-9) return [];
+  const anomalies: { index: number; value: number; zScore: number }[] = [];
+  values.forEach((v, idx) => {
+    const z = (v - stats.mean) / stats.stdDev;
+    if (Math.abs(z) >= zThreshold) {
+      anomalies.push({ index: idx, value: round(v, 3), zScore: round(z, 2) });
+    }
+  });
+  return anomalies;
+}
+
+export function round(val: number, decimals = 2): number {
+  const f = Math.pow(10, decimals);
+  return Math.round(val * f) / f;
+}
+
+export function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}

@@ -1,0 +1,140 @@
+"""
+ClimateLab Companion Scientific Simulation Engine (Python / NumPy / SciPy)
+Implements identical mathematical models to the live web studio for offline Python,
+Django, Flask, and pytest verification. Zero database dependencies.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Dict, List, Tuple
+
+CO2_PREINDUSTRIAL_PPM = 280.0
+CH4_PREINDUSTRIAL_PPB = 722.0
+N2O_PREINDUSTRIAL_PPB = 270.0
+SOLAR_CONSTANT_WM2 = 1361.0
+FORCING_2X_CO2_WM2 = 3.7
+GTCO2_PER_PPM = 7.81
+C_MIXED_LAYER = 8.2
+C_DEEP_OCEAN = 105.0
+OCEAN_EXCHANGE_GAMMA = 0.67
+
+
+def _methane_n2o_overlap(m: float, n: float) -> float:
+    mn = max(m * n, 1e-6)
+    return 0.47 * math.log(
+        1.0 + 2.01e-5 * (mn ** 0.75) + 5.31e-15 * m * (mn ** 1.52)
+    )
+
+
+def calculate_radiative_forcing(
+    co2_ppm: float,
+    ch4_ppb: float = 1925.0,
+    n2o_ppb: float = 336.0,
+    aerosol_wm2: float = -0.4,
+    albedo_delta: float = 0.0,
+    ecs_celsius: float = 3.0,
+) -> Dict[str, float]:
+    """Myhre et al. (1998) / IPCC simplified radiative forcing in W/m^2."""
+    safe_co2 = max(150.0, co2_ppm)
+    safe_ch4 = max(300.0, ch4_ppb)
+    safe_n2o = max(180.0, n2o_ppb)
+
+    co2_wm2 = 5.35 * math.log(safe_co2 / CO2_PREINDUSTRIAL_PPM)
+    ch4_wm2 = 0.036 * (math.sqrt(safe_ch4) - math.sqrt(CH4_PREINDUSTRIAL_PPB)) - (
+        _methane_n2o_overlap(safe_ch4, N2O_PREINDUSTRIAL_PPB)
+        - _methane_n2o_overlap(CH4_PREINDUSTRIAL_PPB, N2O_PREINDUSTRIAL_PPB)
+    )
+    n2o_wm2 = 0.12 * (math.sqrt(safe_n2o) - math.sqrt(N2O_PREINDUSTRIAL_PPB)) - (
+        _methane_n2o_overlap(CH4_PREINDUSTRIAL_PPB, safe_n2o)
+        - _methane_n2o_overlap(CH4_PREINDUSTRIAL_PPB, N2O_PREINDUSTRIAL_PPB)
+    )
+    albedo_wm2 = -(SOLAR_CONSTANT_WM2 / 4.0) * albedo_delta
+    total_wm2 = co2_wm2 + ch4_wm2 + n2o_wm2 + aerosol_wm2 + albedo_wm2
+    lam = FORCING_2X_CO2_WM2 / max(1.0, ecs_celsius)
+
+    return {
+        "co2_wm2": round(co2_wm2, 4),
+        "ch4_wm2": round(ch4_wm2, 4),
+        "n2o_wm2": round(n2o_wm2, 4),
+        "aerosol_wm2": round(aerosol_wm2, 4),
+        "albedo_wm2": round(albedo_wm2, 4),
+        "total_wm2": round(total_wm2, 4),
+        "equilibrium_warming_c": round(total_wm2 / lam, 4),
+    }
+
+
+def run_two_box_ebm(
+    target_forcing_wm2: float,
+    ecs_celsius: float = 3.0,
+    horizon_years: int = 75,
+) -> List[Dict[str, float]]:
+    """Coupled Two-Box Energy Balance Model (RK2 integration)."""
+    lam = FORCING_2X_CO2_WM2 / max(1.0, ecs_celsius)
+    ts = 1.25
+    td = 0.22
+    base_forcing = 2.75
+    dt = 0.25
+    series: List[Dict[str, float]] = []
+
+    for yr in range(horizon_years + 1):
+        frac = min(1.0, yr / max(25.0, horizon_years * 0.65))
+        f_now = base_forcing + (target_forcing_wm2 - base_forcing) * frac
+        series.append(
+            {
+                "year": 2025 + yr,
+                "forcing_wm2": round(f_now, 3),
+                "surface_temp_c": round(ts, 3),
+                "deep_ocean_temp_c": round(td, 3),
+            }
+        )
+        for _ in range(4):
+            dts1 = (f_now - lam * ts - OCEAN_EXCHANGE_GAMMA * (ts - td)) / C_MIXED_LAYER
+            dtd1 = (OCEAN_EXCHANGE_GAMMA * (ts - td)) / C_DEEP_OCEAN
+            ts_mid = ts + 0.5 * dt * dts1
+            td_mid = td + 0.5 * dt * dtd1
+            ts += dt * ((f_now - lam * ts_mid - OCEAN_EXCHANGE_GAMMA * (ts_mid - td_mid)) / C_MIXED_LAYER)
+            td += dt * ((OCEAN_EXCHANGE_GAMMA * (ts_mid - td_mid)) / C_DEEP_OCEAN)
+
+    return series
+
+
+def compute_linear_regression(xs: List[float], ys: List[float]) -> Dict[str, float]:
+    """Ordinary least squares linear regression."""
+    n = min(len(xs), len(ys))
+    if n < 2:
+        return {"slope": 0.0, "intercept": 0.0, "r_squared": 0.0, "trend_per_decade": 0.0}
+    mx = sum(xs[:n]) / n
+    my = sum(ys[:n]) / n
+    sxx = sum((x - mx) ** 2 for x in xs[:n])
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs[:n], ys[:n]))
+    syy = sum((y - my) ** 2 for y in ys[:n])
+    slope = sxy / sxx if sxx > 0 else 0.0
+    intercept = my - slope * mx
+    r2 = (sxy ** 2) / (sxx * syy) if sxx > 0 and syy > 0 else 0.0
+    return {
+        "slope": round(slope, 5),
+        "intercept": round(intercept, 4),
+        "r_squared": round(r2, 4),
+        "trend_per_decade": round(slope * 10.0, 4),
+    }
+
+
+def calculate_carbon_footprint_tons(
+    electricity_kwh_month: float,
+    grid_kg_per_kwh: float,
+    gas_therms_month: float,
+    car_km_year: float,
+    solar_offset_pct: float = 0.0,
+) -> Dict[str, float]:
+    elec_kg = electricity_kwh_month * 12.0 * grid_kg_per_kwh
+    gas_kg = gas_therms_month * 12.0 * 5.3
+    car_kg = car_km_year * 0.192
+    gross_kg = elec_kg + gas_kg + car_kg
+    offset_kg = elec_kg * (max(0.0, min(100.0, solar_offset_pct)) / 100.0)
+    return {
+        "gross_tons": round(gross_kg / 1000.0, 3),
+        "offset_tons": round(offset_kg / 1000.0, 3),
+        "net_tons": round(max(0.0, gross_kg - offset_kg) / 1000.0, 3),
+    }

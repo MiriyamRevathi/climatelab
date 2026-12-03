@@ -1,0 +1,46 @@
+"""Pytest verification suite for ClimateLab mathematical models."""
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from climate_engine import (
+    calculate_carbon_footprint_tons,
+    calculate_radiative_forcing,
+    compute_linear_regression,
+    run_two_box_ebm,
+)
+
+
+def test_doubled_co2_radiative_forcing():
+    # Doubling CO2 from 280 ppm to 560 ppm must yield ~3.708 W/m^2 (5.35 * ln(2))
+    res = calculate_radiative_forcing(
+        co2_ppm=560.0, ch4_ppb=722.0, n2o_ppb=270.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    assert math.isclose(res["co2_wm2"], 5.35 * math.log(2.0), rel_tol=1e-3)
+    assert math.isclose(res["equilibrium_warming_c"], 3.0, abs_tol=0.05)
+
+
+def test_two_box_ebm_monotonic_warming():
+    series = run_two_box_ebm(target_forcing_wm2=5.5, ecs_celsius=3.0, horizon_years=50)
+    assert len(series) == 51
+    assert series[-1]["surface_temp_c"] > series[0]["surface_temp_c"]
+    assert series[-1]["deep_ocean_temp_c"] > series[0]["deep_ocean_temp_c"]
+    assert series[-1]["surface_temp_c"] > series[-1]["deep_ocean_temp_c"]
+
+
+def test_linear_regression_exact_line():
+    xs = [1900.0, 1910.0, 1920.0, 1930.0, 1940.0]
+    ys = [0.0, 0.2, 0.4, 0.6, 0.8]
+    reg = compute_linear_regression(xs, ys)
+    assert math.isclose(reg["trend_per_decade"], 0.2, abs_tol=1e-4)
+    assert math.isclose(reg["r_squared"], 1.0, abs_tol=1e-4)
+
+
+def test_carbon_calculator_solar_offset():
+    base = calculate_carbon_footprint_tons(500.0, 0.5, 40.0, 10000.0, solar_offset_pct=0.0)
+    offset = calculate_carbon_footprint_tons(500.0, 0.5, 40.0, 10000.0, solar_offset_pct=100.0)
+    assert offset["net_tons"] < base["net_tons"]
+    assert math.isclose(base["gross_tons"] - offset["net_tons"], 3.0, abs_tol=0.01)
