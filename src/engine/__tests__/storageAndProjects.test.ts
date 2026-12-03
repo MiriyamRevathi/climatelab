@@ -68,3 +68,11 @@ test('buildDatasetImportPreview summarizes column mapping and preview rows', () 
   assert.equal(preview.previewRows.length, 2);
   assert.equal(preview.totalRows, 3);
 });
+
+import { buildDatasetValidationReport } from '../../data/educationalDatasets.ts';
+
+test('buildDatasetValidationReport captures valid vs skipped row counts', () => {
+  const report = buildDatasetValidationReport('demo', 'year,val\n2020,1.0\nbadline\n');
+  assert.equal(report.validRowCount, 1);
+  assert.equal(report.skippedRowCount, 1);
+});

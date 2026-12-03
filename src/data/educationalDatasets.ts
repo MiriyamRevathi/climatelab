@@ -563,3 +563,20 @@ export function buildDatasetImportPreview(csvText: string, maxRows = 5): {
     totalRows: parsed.rows.length,
   };
 }
+
+export function buildDatasetValidationReport(datasetName: string, csvText: string): {
+  datasetName: string;
+  validRowCount: number;
+  skippedRowCount: number;
+  skippedRows: CsvRowDiagnostic[];
+  headers: string[];
+} {
+  const parsed = parseCsvWithDiagnostics(csvText);
+  return {
+    datasetName,
+    validRowCount: parsed.rows.length,
+    skippedRowCount: parsed.skippedRows.length,
+    skippedRows: parsed.skippedRows,
+    headers: parsed.headers,
+  };
+}
