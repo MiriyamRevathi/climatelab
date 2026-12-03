@@ -333,3 +333,26 @@ export interface DatasetProvenanceRecord {
   unitsByColumn: Record<string, string>;
   isAuthoritativeObservation: boolean;
 }
+
+export type UncertaintyLikelihoodScale =
+  | 'virtually_certain'
+  | 'very_likely'
+  | 'likely'
+  | 'about_as_likely_as_not'
+  | 'unlikely'
+  | 'very_unlikely';
+
+export interface UncertaintyTermDefinition {
+  term: UncertaintyLikelihoodScale;
+  label: string;
+  probabilityRangePct: [number, number];
+  guidance: string;
+}
+
+export interface UncertaintyInterval {
+  central: number;
+  low: number;
+  high: number;
+  unit: string;
+  method: string;
+}
