@@ -178,3 +178,50 @@ export interface SummaryStatistics {
   p10: number;
   p90: number;
 }
+
+export type ModelReviewStatus = 'educational-draft' | 'peer-checked' | 'validated';
+
+export type ScientificDiagnosticSeverity = 'info' | 'warning' | 'error';
+
+export interface ScientificDiagnostic {
+  code: string;
+  severity: ScientificDiagnosticSeverity;
+  field?: string;
+  message: string;
+  value?: number;
+  expectedRange?: [number, number];
+}
+
+export interface ModelVariableSpec {
+  name: string;
+  symbol: string;
+  unit: string;
+  min?: number;
+  max?: number;
+  description: string;
+}
+
+export interface ModelGovernanceMetadata {
+  id: string;
+  title: string;
+  version: string;
+  reviewStatus: ModelReviewStatus;
+  equationSummary: string;
+  inputs: ModelVariableSpec[];
+  outputs: ModelVariableSpec[];
+  assumptions: string[];
+  limitations: string[];
+  references: string[];
+  checklistPassed: {
+    equationsDocumented: boolean;
+    unitsExplicit: boolean;
+    boundsDefined: boolean;
+    syntheticDataSeparated: boolean;
+  };
+}
+
+export interface ModelGovernanceAuditResult {
+  passed: boolean;
+  modelCount: number;
+  issues: string[];
+}

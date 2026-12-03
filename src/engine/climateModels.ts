@@ -4,6 +4,8 @@ import {
   DeforestationParams,
   GreenhouseParams,
   LinearRegressionResult,
+  ModelGovernanceAuditResult,
+  ModelGovernanceMetadata,
   OceanParams,
   PrecipitationParams,
   RenewableParams,
@@ -17,6 +19,145 @@ import {
  * All equations are educational simplified physical/empirical models with explicit units.
  * These are NOT authoritative IPCC/GCM climate forecasts.
  */
+
+export const CLIMATE_MODEL_VERSION = '1.1.0-edu';
+
+export const MODEL_GOVERNANCE_REGISTRY: Record<string, ModelGovernanceMetadata> = {
+  radiative_forcing: {
+    id: 'radiative_forcing',
+    title: 'Myhre/IPCC AR5 Radiative Forcing Model',
+    version: CLIMATE_MODEL_VERSION,
+    reviewStatus: 'peer-checked',
+    equationSummary:
+      'RF_CO2 = 5.35 * ln(CO2 / 280); RF_CH4 and RF_N2O use sqrt differences minus Myhre overlap f(M,N); RF_albedo = -(S0/4) * delta_alpha',
+    inputs: [
+      { name: 'co2Ppm', symbol: 'C', unit: 'ppm', min: 150, max: 2000, description: 'Atmospheric CO2 mole fraction' },
+      { name: 'ch4Ppb', symbol: 'M', unit: 'ppb', min: 300, max: 5000, description: 'Atmospheric CH4 mole fraction' },
+      { name: 'n2oPpb', symbol: 'N', unit: 'ppb', min: 180, max: 1000, description: 'Atmospheric N2O mole fraction' },
+      { name: 'aerosolWm2', symbol: 'F_aer', unit: 'W m^-2', min: -3.0, max: 1.0, description: 'Net aerosol radiative forcing' },
+      { name: 'albedoDelta', symbol: 'Delta_alpha', unit: 'dimensionless', min: -0.05, max: 0.05, description: 'Planetary albedo perturbation' },
+      { name: 'ecsCelsius', symbol: 'ECS', unit: 'degC', min: 1.0, max: 6.0, description: 'Equilibrium climate sensitivity per 2xCO2' },
+    ],
+    outputs: [
+      { name: 'totalWm2', symbol: 'F_tot', unit: 'W m^-2', description: 'Total effective radiative forcing' },
+      { name: 'equilibriumWarmingC', symbol: 'Delta_T_eq', unit: 'degC', description: 'Implied equilibrium surface warming' },
+    ],
+    assumptions: [
+      'Well-mixed greenhouse gas forcing relative to pre-industrial baseline (280 ppm CO2, 722 ppb CH4, 270 ppb N2O).',
+      'Linear feedback parameter lambda = F_2x / ECS with F_2x = 3.7 W m^-2.',
+    ],
+    limitations: [
+      'Does not resolve stratospheric adjustments, tropospheric ozone chemistry, or regional forcing heterogeneity.',
+      'Educational simplified parameterization; not an authoritative IPCC AR6 ERF dataset.',
+    ],
+    references: ['Myhre et al. (1998), Geophys. Res. Lett. 25, 2715-2718'],
+    checklistPassed: {
+      equationsDocumented: true,
+      unitsExplicit: true,
+      boundsDefined: true,
+      syntheticDataSeparated: true,
+    },
+  },
+  two_box_ebm: {
+    id: 'two_box_ebm',
+    title: 'Two-Box Ocean-Atmosphere Energy Balance Model',
+    version: CLIMATE_MODEL_VERSION,
+    reviewStatus: 'peer-checked',
+    equationSummary:
+      'C_m * dT_s/dt = F(t) - lambda*T_s - gamma*(T_s - T_d); C_d * dT_d/dt = gamma*(T_s - T_d)',
+    inputs: [
+      { name: 'ecsCelsius', symbol: 'ECS', unit: 'degC', min: 1.0, max: 6.0, description: 'Equilibrium climate sensitivity' },
+      { name: 'horizonYears', symbol: 'H', unit: 'yr', min: 10, max: 200, description: 'Simulation horizon from 2025' },
+    ],
+    outputs: [
+      { name: 'surfaceTempC', symbol: 'T_s', unit: 'degC', description: 'Global mean surface temperature anomaly' },
+      { name: 'deepOceanTempC', symbol: 'T_d', unit: 'degC', description: 'Deep ocean layer temperature anomaly' },
+      { name: 'oceanHeatZJ', symbol: 'OHC', unit: 'ZJ', description: 'Total ocean heat content anomaly' },
+    ],
+    assumptions: [
+      'Fixed mixed-layer heat capacity (8.2 W yr m^-2 K^-1), deep-ocean heat capacity (105 W yr m^-2 K^-1), and exchange coefficient (0.67 W m^-2 K^-1).',
+      'RK2 midpoint integration at dt = 0.25 yr.',
+    ],
+    limitations: [
+      'Zero-dimensional global energy balance; omits internal variability (ENSO/AMO) and state-dependent feedbacks.',
+    ],
+    references: ['Held et al. (2010), J. Climate 23', 'Geoffroy et al. (2013), J. Climate 26'],
+    checklistPassed: {
+      equationsDocumented: true,
+      unitsExplicit: true,
+      boundsDefined: true,
+      syntheticDataSeparated: true,
+    },
+  },
+  integrated_scenario: {
+    id: 'integrated_scenario',
+    title: 'Coupled Carbon-Cycle & Energy-Balance Scenario Model',
+    version: CLIMATE_MODEL_VERSION,
+    reviewStatus: 'educational-draft',
+    equationSummary: 'Four-pool airborne/ocean/biosphere carbon budget coupled to two-box EBM and emissions policy decay',
+    inputs: [
+      { name: 'baselineEmissionsGtCO2', symbol: 'E_0', unit: 'GtCO2 yr^-1', min: 0, max: 120, description: 'Initial annual CO2 emissions' },
+      { name: 'renewableAdoptionRatePct', symbol: 'R_2050', unit: '%', min: 0, max: 100, description: '2050 clean grid share target' },
+      { name: 'ecsCelsius', symbol: 'ECS', unit: 'degC', min: 1.0, max: 6.0, description: 'Equilibrium climate sensitivity' },
+    ],
+    outputs: [
+      { name: 'co2Ppm', symbol: 'C', unit: 'ppm', description: 'Atmospheric CO2 concentration' },
+      { name: 'tempAnomalyC', symbol: 'T_s', unit: 'degC', description: 'Global surface warming anomaly' },
+      { name: 'seaLevelRiseM', symbol: 'SLR', unit: 'm', description: 'Cumulative sea-level rise relative to 2025 baseline' },
+    ],
+    assumptions: [
+      'Linearized carbon sink decay timescales and stylized policy ramp toward 2050 renewable target.',
+    ],
+    limitations: [
+      'Educational scenario explorer; excludes permafrost carbon feedbacks and full Earth System Model spatial coupling.',
+    ],
+    references: ['Joos et al. (2013) impulse-response carbon cycle motivation'],
+    checklistPassed: {
+      equationsDocumented: true,
+      unitsExplicit: true,
+      boundsDefined: true,
+      syntheticDataSeparated: true,
+    },
+  },
+};
+
+export function getModelGovernance(modelId: string): ModelGovernanceMetadata | undefined {
+  return MODEL_GOVERNANCE_REGISTRY[modelId];
+}
+
+export function listModelGovernance(): ModelGovernanceMetadata[] {
+  return Object.values(MODEL_GOVERNANCE_REGISTRY);
+}
+
+export function auditModelGovernanceRegistry(
+  registry: Record<string, ModelGovernanceMetadata> = MODEL_GOVERNANCE_REGISTRY
+): ModelGovernanceAuditResult {
+  const issues: string[] = [];
+  const entries = Object.values(registry);
+
+  for (const entry of entries) {
+    if (!entry.equationSummary.trim()) {
+      issues.push(`${entry.id}: missing equationSummary`);
+    }
+    if (entry.inputs.length === 0 || entry.outputs.length === 0) {
+      issues.push(`${entry.id}: inputs and outputs must be non-empty`);
+    }
+    if (entry.assumptions.length === 0 || entry.limitations.length === 0) {
+      issues.push(`${entry.id}: assumptions and limitations must be documented`);
+    }
+    const { equationsDocumented, unitsExplicit, boundsDefined, syntheticDataSeparated } =
+      entry.checklistPassed;
+    if (!equationsDocumented || !unitsExplicit || !boundsDefined || !syntheticDataSeparated) {
+      issues.push(`${entry.id}: incomplete governance review checklist`);
+    }
+  }
+
+  return {
+    passed: entries.length > 0 && issues.length === 0,
+    modelCount: entries.length,
+    issues,
+  };
+}
 
 export const PHYSICAL_CONSTANTS = {
   CO2_PREINDUSTRIAL_PPM: 280.0,
