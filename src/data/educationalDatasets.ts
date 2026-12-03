@@ -464,3 +464,34 @@ export function validateLatitudeBounds(latMinDeg: number, latMaxDeg: number): bo
     latMinDeg < latMaxDeg
   );
 }
+
+export interface PeriodComparisonSummaryRow {
+  variable: string;
+  splitYear: number;
+  periodACount: number;
+  periodAMean: number;
+  periodBCount: number;
+  periodBMean: number;
+  meanShift: number;
+}
+
+export function buildPeriodComparisonSummary(
+  xs: number[],
+  ys: number[],
+  splitYear: number,
+  variable: string
+): PeriodComparisonSummaryRow {
+  const a = ys.filter((_, i) => xs[i] < splitYear);
+  const b = ys.filter((_, i) => xs[i] >= splitYear);
+  const meanA = a.length > 0 ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  const meanB = b.length > 0 ? b.reduce((s, v) => s + v, 0) / b.length : 0;
+  return {
+    variable,
+    splitYear,
+    periodACount: a.length,
+    periodAMean: round3(meanA),
+    periodBCount: b.length,
+    periodBMean: round3(meanB),
+    meanShift: round3(meanB - meanA),
+  };
+}
