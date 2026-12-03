@@ -86,3 +86,16 @@ test('validateBiodiversityInputs rejects out-of-range habitat loss and pH drop',
     false
   );
 });
+
+import { sweepBiodiversityThermalPhSensitivity } from '../climateModels.ts';
+
+test('sweepBiodiversityThermalPhSensitivity shows declining species retention as warming rises', () => {
+  const sweep = sweepBiodiversityThermalPhSensitivity({
+    warmingC: 2.0,
+    habitatLossPct: 20,
+    conservationProtectionPct: 25,
+    oceanPhDrop: 0.2,
+  });
+  assert.ok(sweep[2].meanSpeciesIndex < sweep[0].meanSpeciesIndex);
+  assert.ok(sweep[2].atRiskBiomeCount >= sweep[0].atRiskBiomeCount);
+});
