@@ -89,3 +89,10 @@ test('rankHazardsByMitigatedRisk orders hazards descending with 1-based ranks', 
   assert.equal(ranked[0].rank, 1);
   assert.ok(ranked[0].mitigatedIndex >= ranked[4].mitigatedIndex);
 });
+
+import { generateRiskModelValidationReport } from '../climateModels.ts';
+
+test('generateRiskModelValidationReport confirms adaptation and warming monotonicity invariants', () => {
+  const report = generateRiskModelValidationReport(SAMPLE_RISK);
+  assert.equal(report.passed, true);
+});
