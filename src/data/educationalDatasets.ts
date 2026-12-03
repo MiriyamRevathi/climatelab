@@ -438,3 +438,29 @@ export function parseCsvWithDiagnostics(csvText: string): CsvParseDiagnosticsRes
   }
   return { headers, rows, skippedRows, totalLinesRead: active.length - 1 };
 }
+
+export interface RegionalBandMetadata {
+  key: string;
+  label: string;
+  latMinDeg: number;
+  latMaxDeg: number;
+  amplificationFactor: number;
+}
+
+export const REGIONAL_LAT_BAND_METADATA: RegionalBandMetadata[] = [
+  { key: 'globalAnomalyC', label: 'Global Mean', latMinDeg: -90, latMaxDeg: 90, amplificationFactor: 1.0 },
+  { key: 'arcticAnomalyC', label: 'Arctic Polar Band', latMinDeg: 66, latMaxDeg: 90, amplificationFactor: 2.28 },
+  { key: 'northernMidLatC', label: 'Northern Mid-Latitudes', latMinDeg: 30, latMaxDeg: 66, amplificationFactor: 1.32 },
+  { key: 'tropicsAnomalyC', label: 'Equatorial Tropics', latMinDeg: -30, latMaxDeg: 30, amplificationFactor: 0.78 },
+  { key: 'southernOceanC', label: 'Southern Ocean', latMinDeg: -60, latMaxDeg: -30, amplificationFactor: 0.64 },
+];
+
+export function validateLatitudeBounds(latMinDeg: number, latMaxDeg: number): boolean {
+  return (
+    Number.isFinite(latMinDeg) &&
+    Number.isFinite(latMaxDeg) &&
+    latMinDeg >= -90 &&
+    latMaxDeg <= 90 &&
+    latMinDeg < latMaxDeg
+  );
+}

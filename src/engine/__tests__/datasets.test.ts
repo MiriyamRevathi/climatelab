@@ -42,3 +42,14 @@ test('convertTemperatureAnomalyDelta preserves C/K equivalence and scales F by 1
   assert.equal(convertTemperatureAnomalyDelta(1.5, 'K'), 1.5);
   assert.equal(convertTemperatureAnomalyDelta(1.5, 'F'), 2.7);
 });
+
+import { REGIONAL_LAT_BAND_METADATA, validateLatitudeBounds } from '../../data/educationalDatasets.ts';
+
+test('regional latitude band metadata defines valid [-90, 90] bounds', () => {
+  assert.equal(REGIONAL_LAT_BAND_METADATA.length, 5);
+  for (const band of REGIONAL_LAT_BAND_METADATA) {
+    assert.equal(validateLatitudeBounds(band.latMinDeg, band.latMaxDeg), true);
+  }
+  assert.equal(validateLatitudeBounds(-95, 10), false);
+  assert.equal(validateLatitudeBounds(30, 10), false);
+});
