@@ -2921,3 +2921,14 @@ export function reconcileProjectEmissions(project: ClimateProject): {
     householdNetTonsYr: carbonOut.netTotalTons,
   };
 }
+
+export function propagateRiskUncertaintyEnvelope(
+  params: RiskAssessmentParams,
+  warmingSpreadC = 0.5
+): UncertaintyInterval {
+  const spread = Math.max(0, warmingSpreadC);
+  const low = runClimateRiskAssessment({ ...params, warmingC: Math.max(0, params.warmingC - spread) }).compositeMitigated;
+  const central = runClimateRiskAssessment(params).compositeMitigated;
+  const high = runClimateRiskAssessment({ ...params, warmingC: params.warmingC + spread }).compositeMitigated;
+  return buildUncertaintyInterval(central, Math.min(low, central), Math.max(high, central), 'index_0_100', 'warming_spread_propagation');
+}
