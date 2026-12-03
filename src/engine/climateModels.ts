@@ -2231,3 +2231,28 @@ export function convertTemperatureAnomalyDelta(
   }
   return round(deltaCelsius, 3);
 }
+
+export function rebaselineAnomalySeries(
+  years: number[],
+  values: number[],
+  baselineStartYear: number,
+  baselineEndYear: number
+): { baselineMean: number; rebaselined: number[]; sampleCount: number } {
+  const n = Math.min(years.length, values.length);
+  const slice: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (years[i] >= baselineStartYear && years[i] <= baselineEndYear && Number.isFinite(values[i])) {
+      slice.push(values[i]);
+    }
+  }
+  if (slice.length === 0) {
+    throw new Error(`No observations found inside baseline window ${baselineStartYear}-${baselineEndYear}.`);
+  }
+  const baselineMean = slice.reduce((a, b) => a + b, 0) / slice.length;
+  const rebaselined = values.slice(0, n).map((v) => round(v - baselineMean, 3));
+  return {
+    baselineMean: round(baselineMean, 3),
+    rebaselined,
+    sampleCount: slice.length,
+  };
+}
