@@ -225,3 +225,32 @@ export interface ModelGovernanceAuditResult {
   modelCount: number;
   issues: string[];
 }
+
+export type PhysicalDimension =
+  | 'concentration'
+  | 'radiative_flux'
+  | 'temperature'
+  | 'temperature_anomaly'
+  | 'energy'
+  | 'mass'
+  | 'mass_flux'
+  | 'length'
+  | 'percentage'
+  | 'time'
+  | 'dimensionless';
+
+export interface UnitDefinition {
+  symbol: string;
+  label: string;
+  dimension: PhysicalDimension;
+  siUnit: string;
+  scaleToSi: number;
+  offsetToSi: number;
+  notes?: string;
+}
+
+export interface QuantityWithUnit {
+  value: number;
+  unit: string;
+  dimension: PhysicalDimension;
+}
