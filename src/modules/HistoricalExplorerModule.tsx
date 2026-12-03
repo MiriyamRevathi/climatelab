@@ -14,7 +14,7 @@ import { Upload } from 'lucide-react';
 import {
   generateSyntheticHistoricalDataset,
   inferDatasetColumnMapping,
-  parseCsvText,
+  parseCsvWithDiagnostics,
 } from '../data/educationalDatasets';
 import {
   computeLinearRegression,
@@ -97,7 +97,7 @@ export function HistoricalExplorerModule() {
     setStatusMsg(null);
     try {
       const text = await file.text();
-      const parsed = parseCsvText(text);
+      const parsed = parseCsvWithDiagnostics(text);
       setHeaders(parsed.headers);
       setRows(parsed.rows);
       const firstNum = parsed.headers.find(
@@ -109,7 +109,8 @@ export function HistoricalExplorerModule() {
       // Also save locally into data/datasets/ via Express file API
       try {
         await uploadDatasetCsv(file.name.replace(/\.csv$/i, ''), text);
-        setStatusMsg(`Imported and archived "${file.name}" into local data/datasets/ folder.`);
+        const warnNote = parsed.skippedRows.length > 0 ? ` (${parsed.skippedRows.length} malformed rows skipped)` : '';
+        setStatusMsg(`Imported and archived "${file.name}" into local data/datasets/ folder${warnNote}.`);
       } catch {
         setStatusMsg(`Loaded "${file.name}" into browser workspace.`);
       }
