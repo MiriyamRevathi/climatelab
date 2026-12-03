@@ -19,6 +19,7 @@ from climate_engine import (
     run_climate_sensitivity_envelope,
     run_benchmark_forcing_suite,
     run_two_box_ebm,
+    validate_radiative_forcing_inputs,
     verify_bern_carbon_mass_balance,
     validate_forcing_components,
 )
@@ -158,3 +159,9 @@ def test_shared_parity_fixtures_in_python():
             ecs_celsius=case["ecsCelsius"],
         )
         assert math.isfinite(res["total_wm2"])
+
+
+def test_python_model_input_validation_edge_cases():
+    assert validate_radiative_forcing_inputs(560.0, 1925.0, 336.0, 3.0) == []
+    errs = validate_radiative_forcing_inputs(float("nan"), 100.0, 336.0, 0.2)
+    assert len(errs) == 3

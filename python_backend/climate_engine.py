@@ -324,3 +324,22 @@ def run_benchmark_forcing_suite() -> Dict[str, object]:
         outputs.append({"name": name, "temp_2100_c": series[-1]["surface_temp_c"]})
     ordered = outputs[0]["temp_2100_c"] < outputs[1]["temp_2100_c"] < outputs[2]["temp_2100_c"]
     return {"ordered": ordered, "outputs": outputs}
+
+
+def validate_radiative_forcing_inputs(
+    co2_ppm: float,
+    ch4_ppb: float,
+    n2o_ppb: float,
+    ecs_celsius: float,
+) -> List[str]:
+    """Return explicit validation error messages for invalid or non-finite physical inputs."""
+    errors: List[str] = []
+    if not math.isfinite(co2_ppm) or co2_ppm < 150.0 or co2_ppm > 2500.0:
+        errors.append("co2_ppm must be finite within [150, 2500]")
+    if not math.isfinite(ch4_ppb) or ch4_ppb < 300.0 or ch4_ppb > 6000.0:
+        errors.append("ch4_ppb must be finite within [300, 6000]")
+    if not math.isfinite(n2o_ppb) or n2o_ppb < 180.0 or n2o_ppb > 1000.0:
+        errors.append("n2o_ppb must be finite within [180, 1000]")
+    if not math.isfinite(ecs_celsius) or ecs_celsius < 0.8 or ecs_celsius > 8.0:
+        errors.append("ecs_celsius must be finite within [0.8, 8.0]")
+    return errors
