@@ -44,3 +44,12 @@ test('cloneScenarioParameters creates isolated copy and compareScenarioOutcomes 
   assert.ok(diff.deltaTemp2100C > 0);
   assert.ok(diff.deltaCo22100Ppm > 0);
 });
+
+import { validateScenarioHorizonConfig } from '../climateModels.ts';
+
+test('validateScenarioHorizonConfig validates bounds and computes endYear', () => {
+  const ok = validateScenarioHorizonConfig(2025, 75);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.endYear, 2100);
+  assert.equal(validateScenarioHorizonConfig(2025, 5).valid, false);
+});

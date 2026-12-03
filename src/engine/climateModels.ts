@@ -2384,3 +2384,17 @@ export function compareScenarioOutcomes(a: ScenarioParameters, b: ScenarioParame
     deltaCumulativeGtCO2: round(runB.cumulativeEmissionsGtCO2 - runA.cumulativeEmissionsGtCO2, 0),
   };
 }
+
+export function validateScenarioHorizonConfig(startYear: number, durationYears: number): {
+  valid: boolean;
+  endYear: number;
+  message?: string;
+} {
+  if (!Number.isFinite(startYear) || !Number.isFinite(durationYears)) {
+    return { valid: false, endYear: startYear, message: 'Start year and duration must be finite numbers.' };
+  }
+  if (durationYears < 15 || durationYears > 125) {
+    return { valid: false, endYear: startYear + durationYears, message: 'Duration must lie within 15-125 years.' };
+  }
+  return { valid: true, endYear: Math.round(startYear + durationYears) };
+}
