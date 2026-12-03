@@ -64,3 +64,13 @@ test('rebaselineAnomalySeries shifts anomalies so baseline window mean is zero',
   assert.equal(res.sampleCount, 3);
   assert.deepEqual(res.rebaselined, [-0.1, 0, 0.1, 0.8, 1.0]);
 });
+
+import { computeRegressionWithDiagnostics } from '../climateModels.ts';
+
+test('computeRegressionWithDiagnostics computes 95% slope CI around linear trend', () => {
+  const xs = [1980, 1990, 2000, 2010, 2020];
+  const ys = [0.2, 0.45, 0.55, 0.85, 1.0];
+  const diag = computeRegressionWithDiagnostics(xs, ys);
+  assert.ok(diag.trendPerDecadeCi95Low < diag.trendPerDecade);
+  assert.ok(diag.trendPerDecade < diag.trendPerDecadeCi95High);
+});

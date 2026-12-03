@@ -2256,3 +2256,38 @@ export function rebaselineAnomalySeries(
     sampleCount: slice.length,
   };
 }
+
+export interface RegressionWithDiagnosticsResult extends LinearRegressionResult {
+  slopeStandardError: number;
+  trendPerDecadeCi95Low: number;
+  trendPerDecadeCi95High: number;
+  residualStdDev: number;
+}
+
+export function computeRegressionWithDiagnostics(
+  xs: number[],
+  ys: number[]
+): RegressionWithDiagnosticsResult {
+  const base = computeLinearRegression(xs, ys);
+  const n = Math.min(xs.length, ys.length);
+  if (n <= 2) {
+    return {
+      ...base,
+      slopeStandardError: 0,
+      trendPerDecadeCi95Low: base.trendPerDecade,
+      trendPerDecadeCi95High: base.trendPerDecade,
+      residualStdDev: 0,
+    };
+  }
+  const meanX = xs.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  const sxx = xs.slice(0, n).reduce((acc, x) => acc + Math.pow(x - meanX, 2), 0);
+  const slopeSe = sxx > 0 ? base.standardError / Math.sqrt(sxx) : 0;
+  const moeDecade = 1.96 * slopeSe * 10;
+  return {
+    ...base,
+    slopeStandardError: round(slopeSe, 5),
+    trendPerDecadeCi95Low: round(base.trendPerDecade - moeDecade, 4),
+    trendPerDecadeCi95High: round(base.trendPerDecade + moeDecade, 4),
+    residualStdDev: base.standardError,
+  };
+}
