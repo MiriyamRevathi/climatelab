@@ -5,6 +5,7 @@ Run locally via: python python_backend/flask_sim_service.py
 
 from flask import Flask, jsonify, request
 from climate_engine import (
+    ENGINE_VERSION,
     calculate_carbon_footprint_tons,
     calculate_radiative_forcing,
     compute_linear_regression,
@@ -17,7 +18,12 @@ app = Flask(__name__)
 
 @app.get("/sim/health")
 def health():
-    return jsonify({"status": "ok", "service": "climatelab-flask-sim", "database": "none"})
+    return jsonify({"status": "ok", "service": "climatelab-flask-sim", "version": ENGINE_VERSION, "database": "none"})
+
+
+@app.get("/sim/version")
+def version():
+    return jsonify({"service": "climatelab-flask-sim", "engine_version": ENGINE_VERSION})
 
 
 @app.post("/sim/greenhouse")
