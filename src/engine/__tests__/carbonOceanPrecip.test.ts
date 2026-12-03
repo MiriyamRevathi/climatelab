@@ -95,3 +95,17 @@ test('computeClausiusClapeyronScalingRange brackets 7%/C extreme rainfall scalin
   assert.ok(cc.low < cc.central && cc.central < cc.high);
   assert.equal(cc.unit, '%');
 });
+
+import { computeAnnualWaterBalanceDiagnostics } from '../climateModels.ts';
+
+test('computeAnnualWaterBalanceDiagnostics reflects moisture deficit under Mediterranean warming', () => {
+  const wb = computeAnnualWaterBalanceDiagnostics({
+    region: 'mediterranean',
+    warmingC: 3.0,
+    baselineAnnualMm: 600,
+    droughtIntensityFactor: 1.4,
+    evaporationSensitivity: 1.2,
+  });
+  assert.ok(wb.speiProxy < 0);
+  assert.ok(wb.aridityRatioPToPet < 1);
+});

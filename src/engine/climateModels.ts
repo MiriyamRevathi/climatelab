@@ -2619,3 +2619,20 @@ export function computeClausiusClapeyronScalingRange(
   const high = round((Math.pow(1 + rateHighPctPerC / 100, warmingC) - 1) * 100, 1);
   return buildUncertaintyInterval(central, low, high, '%', 'clausius_clapeyron_rate_bounds');
 }
+
+export function computeAnnualWaterBalanceDiagnostics(params: PrecipitationParams): {
+  annualWaterBalanceMm: number;
+  aridityRatioPToPet: number;
+  speiProxy: number;
+  droughtClassification: string;
+} {
+  const sim = runPrecipitationSimulation(params);
+  const annualWaterBalanceMm = round(sim.annualProjectedMm - sim.annualPetMm, 1);
+  const aridityRatioPToPet = round(sim.annualProjectedMm / Math.max(1, sim.annualPetMm), 3);
+  return {
+    annualWaterBalanceMm,
+    aridityRatioPToPet,
+    speiProxy: sim.droughtIndexSpei,
+    droughtClassification: sim.droughtClassification,
+  };
+}
