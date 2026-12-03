@@ -53,3 +53,12 @@ test('validateScenarioHorizonConfig validates bounds and computes endYear', () =
   assert.equal(ok.endYear, 2100);
   assert.equal(validateScenarioHorizonConfig(2025, 5).valid, false);
 });
+
+import { sweepScenarioNumericParameter } from '../climateModels.ts';
+
+test('sweepScenarioNumericParameter shows warming decreases as renewable share rises', () => {
+  const base = SCENARIO_PRESETS_WITH_PROVENANCE[1].parameters;
+  const sweep = sweepScenarioNumericParameter(base, 'renewableAdoptionRatePct', [30, 60, 90]);
+  assert.equal(sweep.length, 3);
+  assert.ok(sweep[2].temp2100C < sweep[0].temp2100C);
+});

@@ -2398,3 +2398,19 @@ export function validateScenarioHorizonConfig(startYear: number, durationYears: 
   }
   return { valid: true, endYear: Math.round(startYear + durationYears) };
 }
+
+export function sweepScenarioNumericParameter(
+  baseScenario: ScenarioParameters,
+  parameter: 'ecsCelsius' | 'renewableAdoptionRatePct' | 'emissionsGrowthRatePct',
+  values: number[]
+): Array<{ value: number; temp2100C: number; co22100Ppm: number; seaLevel2100M: number }> {
+  return values.map((val) => {
+    const out = runIntegratedScenario({ ...baseScenario, [parameter]: val });
+    return {
+      value: val,
+      temp2100C: out.temp2100C,
+      co22100Ppm: out.co22100Ppm,
+      seaLevel2100M: out.seaLevel2100M,
+    };
+  });
+}
