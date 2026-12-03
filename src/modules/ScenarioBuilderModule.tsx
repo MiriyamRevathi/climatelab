@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { ScenarioParameters } from '../types/climate';
-import { runIntegratedScenario } from '../engine/climateModels';
+import { runIntegratedScenario, validateScenarioInputs } from '../engine/climateModels';
 import {
   ActionButton,
   CHART_COLORS,
@@ -49,6 +49,7 @@ export function ScenarioBuilderModule({
   );
 
   const selectedRun = runs.find((r) => r.sc.id === selected.id) || runs[0];
+  const selectedValidation = useMemo(() => validateScenarioInputs(selected), [selected]);
 
   const mergedChart = useMemo(() => {
     const maxLen = Math.max(...runs.map((r) => r.res.timeline.length));
@@ -161,6 +162,12 @@ export function ScenarioBuilderModule({
           );
         })}
       </div>
+
+      {selectedValidation.diagnostics.length > 0 && (
+        <div className="px-4 py-2.5 rounded-lg text-xs bg-[#FDF6E7] text-[#7A4B00] border border-[#F0D9A8] dark:bg-[#2C2210] dark:text-[#FBBF24] dark:border-[#4D3B18]">
+          {selectedValidation.diagnostics.map((d) => d.message).join(' · ')}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricBlock

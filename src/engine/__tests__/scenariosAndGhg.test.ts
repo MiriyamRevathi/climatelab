@@ -70,3 +70,12 @@ test('computeScenarioEcsUncertaintyBand maintains low <= central <= high for ECS
   const last = band[band.length - 1];
   assert.ok(last.lowTempC <= last.centralTempC && last.centralTempC <= last.highTempC);
 });
+
+import { validateScenarioInputs } from '../climateModels.ts';
+
+test('validateScenarioInputs flags out-of-calibrated ECS as warning', () => {
+  const extreme = { ...SCENARIO_PRESETS_WITH_PROVENANCE[1].parameters, ecsCelsius: 6.2 };
+  const val = validateScenarioInputs(extreme);
+  assert.equal(val.valid, true);
+  assert.equal(val.warnings.length, 1);
+});
