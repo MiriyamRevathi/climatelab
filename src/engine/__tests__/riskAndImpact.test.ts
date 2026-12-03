@@ -53,3 +53,12 @@ test('runRiskTornadoSensitivity returns drivers sorted descending by swing', () 
     assert.ok(bars[i - 1].swing >= bars[i].swing);
   }
 });
+
+import { STANDARD_BENCHMARK_SCENARIOS, normalizeImpactIndicators } from '../climateModels.ts';
+
+test('normalizeImpactIndicators attaches explicit dimensional quantities', () => {
+  const norm = normalizeImpactIndicators(STANDARD_BENCHMARK_SCENARIOS[1]);
+  assert.equal(norm.warmingC.unit, 'delta_degC');
+  assert.equal(norm.cumulativeEmissionsGtCO2.unit, 'GtCO2');
+  assert.ok(norm.seaLevelCm.value > 0);
+});

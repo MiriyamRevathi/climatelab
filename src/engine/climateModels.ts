@@ -2887,3 +2887,16 @@ export function runRiskTornadoSensitivity(params: RiskAssessmentParams): Tornado
     })
     .sort((a, b) => b.swing - a.swing);
 }
+
+export function normalizeImpactIndicators(scenario: ScenarioParameters): {
+  warmingC: QuantityWithUnit;
+  seaLevelCm: QuantityWithUnit;
+  cumulativeEmissionsGtCO2: QuantityWithUnit;
+} {
+  const out = runIntegratedScenario(scenario);
+  return {
+    warmingC: createQuantity(out.temp2100C, 'delta_degC'),
+    seaLevelCm: createQuantity(round(out.seaLevel2100M * 100, 1), 'dimensionless'),
+    cumulativeEmissionsGtCO2: createQuantity(out.cumulativeEmissionsGtCO2, 'GtCO2'),
+  };
+}
