@@ -188,3 +188,10 @@ def test_flask_health_and_version_endpoints():
     assert h.get_json()["database"] == "none"
     assert v.status_code == 200
     assert v.get_json()["engine_version"] == "1.1.0-edu"
+
+
+def test_property_monotonicity_across_parameter_grid():
+    for co2 in (320.0, 420.0, 560.0, 750.0, 950.0):
+        low_ecs = run_two_box_ebm(calculate_radiative_forcing(co2)["total_wm2"], ecs_celsius=1.8, horizon_years=40)
+        high_ecs = run_two_box_ebm(calculate_radiative_forcing(co2)["total_wm2"], ecs_celsius=4.2, horizon_years=40)
+        assert high_ecs[-1]["surface_temp_c"] > low_ecs[-1]["surface_temp_c"]
