@@ -96,3 +96,12 @@ test('filterDatasetsByQuery matches title, sourceLabel, and column names', () =>
   assert.equal(filterDatasetsByQuery(items, 'globalAnomalyC').length, 1);
   assert.equal(filterDatasetsByQuery(items, 'nonexistent').length, 0);
 });
+
+import { validateAndMigrateProjectJson } from '../../services/projectApi.ts';
+
+test('validateAndMigrateProjectJson rejects malformed JSON and migrates valid payloads', () => {
+  assert.equal(validateAndMigrateProjectJson('{bad json').valid, false);
+  const ok = validateAndMigrateProjectJson(JSON.stringify({ id: 'pkg-1', name: 'Package Study' }));
+  assert.equal(ok.valid, true);
+  assert.equal(ok.project?.id, 'pkg-1');
+});

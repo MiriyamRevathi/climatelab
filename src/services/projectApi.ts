@@ -231,3 +231,21 @@ export function filterDatasetsByQuery(
       d.columns.some((c) => c.toLowerCase().includes(q))
   );
 }
+
+import { migrateProjectSchema } from '../data/educationalDatasets';
+
+export function validateAndMigrateProjectJson(rawJsonText: string): {
+  valid: boolean;
+  project?: ClimateProject;
+  error?: string;
+} {
+  try {
+    const parsed = JSON.parse(rawJsonText) as Partial<ClimateProject>;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.name !== 'string' || parsed.name.trim().length < 2) {
+      return { valid: false, error: 'Project JSON must include a valid name (>= 2 chars).' };
+    }
+    return { valid: true, project: migrateProjectSchema(parsed) };
+  } catch (err) {
+    return { valid: false, error: (err as Error).message };
+  }
+}
