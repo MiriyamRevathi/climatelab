@@ -2932,3 +2932,16 @@ export function propagateRiskUncertaintyEnvelope(
   const high = runClimateRiskAssessment({ ...params, warmingC: params.warmingC + spread }).compositeMitigated;
   return buildUncertaintyInterval(central, Math.min(low, central), Math.max(high, central), 'index_0_100', 'warming_spread_propagation');
 }
+
+export function rankHazardsByMitigatedRisk(params: RiskAssessmentParams): Array<
+  HazardScore & { rank: number; adaptationDelta: number }
+> {
+  const res = runClimateRiskAssessment(params);
+  return [...res.hazards]
+    .sort((a, b) => b.mitigatedIndex - a.mitigatedIndex)
+    .map((h, idx) => ({
+      ...h,
+      rank: idx + 1,
+      adaptationDelta: round(h.exposureIndex - h.mitigatedIndex, 1),
+    }));
+}

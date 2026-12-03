@@ -80,3 +80,12 @@ test('propagateRiskUncertaintyEnvelope brackets central composite risk', () => {
   const env = propagateRiskUncertaintyEnvelope(SAMPLE_RISK, 0.6);
   assert.ok(env.low <= env.central && env.central <= env.high);
 });
+
+import { rankHazardsByMitigatedRisk } from '../climateModels.ts';
+
+test('rankHazardsByMitigatedRisk orders hazards descending with 1-based ranks', () => {
+  const ranked = rankHazardsByMitigatedRisk(SAMPLE_RISK);
+  assert.equal(ranked.length, 5);
+  assert.equal(ranked[0].rank, 1);
+  assert.ok(ranked[0].mitigatedIndex >= ranked[4].mitigatedIndex);
+});
