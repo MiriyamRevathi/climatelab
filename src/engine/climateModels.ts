@@ -2529,3 +2529,21 @@ export function computeCarbonFootprintUncertainty(
     'emission_factor_spread'
   );
 }
+
+export function computeOceanHeatUptakeDiagnostics(params: OceanParams): {
+  initialOhcZJ: number;
+  finalOhcZJ: number;
+  netUptakeZJ: number;
+  meanAnnualUptakeZJYr: number;
+} {
+  const sim = runOceanSeaLevelSimulation(params);
+  const first = sim.series[0];
+  const last = sim.series[sim.series.length - 1];
+  const netUptakeZJ = round(last.oceanHeatZJ - first.oceanHeatZJ, 1);
+  return {
+    initialOhcZJ: first.oceanHeatZJ,
+    finalOhcZJ: last.oceanHeatZJ,
+    netUptakeZJ,
+    meanAnnualUptakeZJYr: round(netUptakeZJ / Math.max(1, sim.series.length - 1), 2),
+  };
+}
