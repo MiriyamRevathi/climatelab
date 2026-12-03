@@ -2945,3 +2945,24 @@ export function rankHazardsByMitigatedRisk(params: RiskAssessmentParams): Array<
       adaptationDelta: round(h.exposureIndex - h.mitigatedIndex, 1),
     }));
 }
+
+export function generateRiskModelValidationReport(params: RiskAssessmentParams): {
+  inputValid: boolean;
+  adaptationMonotonic: boolean;
+  warmingMonotonic: boolean;
+  passed: boolean;
+} {
+  const inputValid = validateRiskAssessmentInputs(params).valid;
+  const noAdapt = runClimateRiskAssessment({ ...params, adaptationInvestmentPct: 0 }).compositeMitigated;
+  const fullAdapt = runClimateRiskAssessment({ ...params, adaptationInvestmentPct: 100 }).compositeMitigated;
+  const cooler = runClimateRiskAssessment({ ...params, warmingC: 1.5 }).compositeUnmitigated;
+  const hotter = runClimateRiskAssessment({ ...params, warmingC: 3.5 }).compositeUnmitigated;
+  const adaptationMonotonic = fullAdapt <= noAdapt;
+  const warmingMonotonic = hotter >= cooler;
+  return {
+    inputValid,
+    adaptationMonotonic,
+    warmingMonotonic,
+    passed: inputValid && adaptationMonotonic && warmingMonotonic,
+  };
+}
