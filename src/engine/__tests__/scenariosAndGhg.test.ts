@@ -79,3 +79,18 @@ test('validateScenarioInputs flags out-of-calibrated ECS as warning', () => {
   assert.equal(val.valid, true);
   assert.equal(val.warnings.length, 1);
 });
+
+import { clearScenarioResultCache, runCachedIntegratedScenario } from '../climateModels.ts';
+
+test('runCachedIntegratedScenario caches by full input hash and misses on parameter change', () => {
+  clearScenarioResultCache();
+  const base = SCENARIO_PRESETS_WITH_PROVENANCE[0].parameters;
+  const first = runCachedIntegratedScenario(base);
+  const second = runCachedIntegratedScenario(base);
+  const third = runCachedIntegratedScenario({ ...base, ecsCelsius: 3.5 });
+  assert.equal(first.cacheHit, false);
+  assert.equal(second.cacheHit, true);
+  assert.equal(second.cacheKey, first.cacheKey);
+  assert.equal(third.cacheHit, false);
+  assert.notEqual(third.cacheKey, first.cacheKey);
+});

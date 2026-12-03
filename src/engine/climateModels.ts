@@ -2437,3 +2437,22 @@ export function computeScenarioEcsUncertaintyBand(
     highTempC: highRun[idx]?.tempAnomalyC ?? pt.tempAnomalyC,
   }));
 }
+
+const SCENARIO_RESULT_CACHE = new Map<string, ReturnType<typeof runIntegratedScenario>>();
+
+export function runCachedIntegratedScenario(
+  scenario: ScenarioParameters
+): ReturnType<typeof runIntegratedScenario> & { cacheKey: string; cacheHit: boolean } {
+  const cacheKey = computeDeterministicHash(scenario);
+  const existing = SCENARIO_RESULT_CACHE.get(cacheKey);
+  if (existing) {
+    return { ...existing, cacheKey, cacheHit: true };
+  }
+  const computed = runIntegratedScenario(scenario);
+  SCENARIO_RESULT_CACHE.set(cacheKey, computed);
+  return { ...computed, cacheKey, cacheHit: false };
+}
+
+export function clearScenarioResultCache(): void {
+  SCENARIO_RESULT_CACHE.clear();
+}
