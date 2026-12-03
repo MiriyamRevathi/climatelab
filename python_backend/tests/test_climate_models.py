@@ -10,6 +10,7 @@ from climate_engine import (
     calculate_carbon_footprint_tons,
     calculate_radiative_forcing,
     compute_linear_regression,
+    compute_mean_ci_95,
     compute_moving_average,
     detect_anomalies,
     methane_n2o_overlap,
@@ -128,3 +129,9 @@ def test_anomaly_detection_thresholds():
     flagged = detect_anomalies([0.0, 0.1, -0.1, 0.05, -0.05, 0.02, 0.01, -0.02, 4.5], 1.8)
     assert len(flagged) == 1
     assert flagged[0]["index"] == 8
+
+
+def test_mean_confidence_interval_95():
+    ci = compute_mean_ci_95([1.0, 1.2, 0.8, 1.1, 0.9, 1.05, 0.95])
+    assert ci["n"] == 7
+    assert ci["low"] < ci["estimate"] < ci["high"]

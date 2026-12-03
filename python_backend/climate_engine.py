@@ -287,3 +287,25 @@ def detect_anomalies(values: List[float], z_threshold: float = 1.8) -> List[Dict
         if abs(z) >= z_threshold:
             out.append({"index": idx, "value": round(val, 3), "z_score": round(z, 2)})
     return out
+
+
+def compute_mean_ci_95(values: List[float]) -> Dict[str, float | int]:
+    """95% confidence interval for the sample mean."""
+    n = len(values)
+    if n == 0:
+        return {"estimate": 0.0, "margin_of_error": 0.0, "low": 0.0, "high": 0.0, "n": 0}
+    mean = sum(values) / n
+    if n == 1:
+        m = round(mean, 4)
+        return {"estimate": m, "margin_of_error": 0.0, "low": m, "high": m, "n": 1}
+    sample_var = sum((v - mean) ** 2 for v in values) / (n - 1)
+    se = math.sqrt(sample_var / n)
+    t_crit = 1.96 if n >= 30 else 2.2
+    moe = t_crit * se
+    return {
+        "estimate": round(mean, 4),
+        "margin_of_error": round(moe, 4),
+        "low": round(mean - moe, 4),
+        "high": round(mean + moe, 4),
+        "n": n,
+    }

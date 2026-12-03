@@ -37,3 +37,12 @@ test('detectAnomalies validates threshold, ignores constant series, and flags sp
   assert.equal(flagged.length, 1);
   assert.equal(flagged[0].index, 8);
 });
+
+import { computeMeanConfidenceInterval95 } from '../climateModels.ts';
+
+test('computeMeanConfidenceInterval95 brackets sample mean symmetrically', () => {
+  const ci = computeMeanConfidenceInterval95([1.0, 1.2, 0.8, 1.1, 0.9, 1.05, 0.95]);
+  assert.equal(ci.n, 7);
+  assert.ok(ci.low < ci.estimate && ci.estimate < ci.high);
+  assert.ok(Math.abs((ci.estimate - ci.low) - (ci.high - ci.estimate)) < 1e-3);
+});
