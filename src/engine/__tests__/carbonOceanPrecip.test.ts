@@ -9,3 +9,29 @@ test('HOUSEHOLD_EMISSION_FACTORS exposes explicit units and positive factors', (
     assert.ok(factor.source.length > 0);
   }
 });
+
+import { calculateCarbonFootprint, calculateCarbonFootprintWithOverrides } from '../climateModels.ts';
+import type { CarbonCalculatorState } from '../../types/climate.ts';
+
+const SAMPLE_CARBON: CarbonCalculatorState = {
+  electricityKwhPerMonth: 600,
+  gridIntensityKgPerKwh: 0.4,
+  naturalGasThermsPerMonth: 40,
+  carKmPerYear: 12000,
+  vehicleType: 'gasoline',
+  publicTransitKmPerYear: 1000,
+  shortFlightsPerYear: 1,
+  longFlightsPerYear: 0,
+  dietType: 'moderate',
+  industrialSteelTons: 0,
+  industrialCementTons: 0,
+  industrialElectricityMwh: 0,
+  solarOffsetPct: 20,
+  heatPumpConversion: false,
+};
+
+test('calculateCarbonFootprintWithOverrides adjusts transport and heating emissions cleanly', () => {
+  const base = calculateCarbonFootprint(SAMPLE_CARBON);
+  const efficient = calculateCarbonFootprintWithOverrides(SAMPLE_CARBON, { gasolineKgPerKm: 0.12 });
+  assert.ok(efficient.netTotalTons < base.netTotalTons);
+});
