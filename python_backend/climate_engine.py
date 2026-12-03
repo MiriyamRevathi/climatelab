@@ -153,3 +153,30 @@ def calculate_carbon_footprint_tons(
         "offset_tons": round(offset_kg / 1000.0, 3),
         "net_tons": round(max(0.0, gross_kg - offset_kg) / 1000.0, 3),
     }
+
+
+W_YR_M2_TO_ZJ = 16.1
+
+
+def check_two_box_energy_balance(
+    series: List[Dict[str, float]],
+    ecs_celsius: float = 3.0,
+) -> Dict[str, float | bool]:
+    """Verify OHC change matches net TOA radiative imbalance integral in the two-box EBM."""
+    if len(series) < 2:
+        return {"conserved": True, "discrepancy_zj": 0.0, "surface_above_deep": True}
+    lam = FORCING_2X_CO2_WM2 / max(1.0, ecs_celsius)
+    integral_wm2_yr = 0.0
+    for i in range(len(series) - 1):
+        avg_ts = 0.5 * (series[i]["surface_temp_c"] + series[i + 1]["surface_temp_c"])
+        integral_wm2_yr += series[i]["forcing_wm2"] - lam * avg_ts
+    expected_zj = integral_wm2_yr * W_YR_M2_TO_ZJ
+    ohc_start = (C_MIXED_LAYER * series[0]["surface_temp_c"] + C_DEEP_OCEAN * series[0]["deep_ocean_temp_c"]) * W_YR_M2_TO_ZJ
+    ohc_end = (C_MIXED_LAYER * series[-1]["surface_temp_c"] + C_DEEP_OCEAN * series[-1]["deep_ocean_temp_c"]) * W_YR_M2_TO_ZJ
+    discrepancy = abs((ohc_end - ohc_start) - expected_zj)
+    surface_above_deep = all(pt["surface_temp_c"] >= pt["deep_ocean_temp_c"] for pt in series)
+    return {
+        "conserved": discrepancy <= 10.0 and surface_above_deep,
+        "discrepancy_zj": round(discrepancy, 2),
+        "surface_above_deep": surface_above_deep,
+    }

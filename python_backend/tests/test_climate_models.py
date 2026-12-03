@@ -11,6 +11,7 @@ from climate_engine import (
     calculate_radiative_forcing,
     compute_linear_regression,
     methane_n2o_overlap,
+    check_two_box_energy_balance,
     run_two_box_ebm,
     validate_forcing_components,
 )
@@ -83,3 +84,10 @@ def test_carbon_calculator_solar_offset():
     offset = calculate_carbon_footprint_tons(500.0, 0.5, 40.0, 10000.0, solar_offset_pct=100.0)
     assert offset["net_tons"] < base["net_tons"]
     assert math.isclose(base["gross_tons"] - offset["net_tons"], 3.0, abs_tol=0.01)
+
+
+def test_two_box_ebm_energy_conservation():
+    series = run_two_box_ebm(target_forcing_wm2=4.5, ecs_celsius=3.0, horizon_years=60)
+    res = check_two_box_energy_balance(series, ecs_celsius=3.0)
+    assert res["conserved"] is True
+    assert res["surface_above_deep"] is True
