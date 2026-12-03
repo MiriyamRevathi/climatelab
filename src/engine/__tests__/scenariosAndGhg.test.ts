@@ -10,3 +10,13 @@ test('GREENHOUSE_PARAMETER_METADATA defines unit and bounds for every Greenhouse
     assert.ok(meta.min < meta.max);
   }
 });
+
+import { calculateRadiativeForcing, computeForcingContributionShares } from '../climateModels.ts';
+
+test('computeForcingContributionShares decomposes total absolute forcing to ~100%', () => {
+  const rf = calculateRadiativeForcing(560, 1950, 345, -0.4, -0.001, 3.0);
+  const shares = computeForcingContributionShares(rf);
+  assert.equal(shares.length, 5);
+  const sumPct = shares.reduce((s, item) => s + item.absSharePct, 0);
+  assert.ok(Math.abs(sumPct - 100) <= 0.5);
+});
