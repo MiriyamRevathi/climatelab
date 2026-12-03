@@ -10,6 +10,7 @@ from climate_engine import (
     calculate_carbon_footprint_tons,
     calculate_radiative_forcing,
     compute_linear_regression,
+    compute_moving_average,
     methane_n2o_overlap,
     check_two_box_energy_balance,
     check_two_box_timestep_stability,
@@ -112,3 +113,10 @@ def test_bern_carbon_mass_balance():
 def test_two_box_timestep_convergence():
     res = check_two_box_timestep_stability(target_forcing_wm2=5.0, ecs_celsius=3.0, horizon_years=50)
     assert res["converged"] is True
+
+
+def test_regression_and_moving_average_edge_cases():
+    assert compute_linear_regression([], [])["slope"] == 0.0
+    assert compute_linear_regression([2000.0, 2000.0], [1.0, 2.0])["slope"] == 0.0
+    assert compute_moving_average([1.0, 2.0, 3.0, 4.0], 3) == [None, None, 2.0, 3.0]
+    assert compute_moving_average([1.0, 2.0], 5) == [None, None]

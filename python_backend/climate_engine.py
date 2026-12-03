@@ -256,3 +256,15 @@ def check_two_box_timestep_stability(
             td += dt * ((OCEAN_EXCHANGE_GAMMA * (ts_mid - td_mid)) / C_DEEP_OCEAN)
     diff = abs(coarse[-1]["surface_temp_c"] - ts)
     return {"converged": diff <= 5e-3, "step_diff_c": round(diff, 5)}
+
+
+def compute_moving_average(values: List[float], window_size: int) -> List[float | None]:
+    """Trailing moving average matching climateModels.ts computeMovingAverage."""
+    w = max(1, int(round(window_size)))
+    out: List[float | None] = []
+    for idx in range(len(values)):
+        if idx < w - 1:
+            out.append(None)
+        else:
+            out.append(round(sum(values[idx - w + 1 : idx + 1]) / w, 3))
+    return out
