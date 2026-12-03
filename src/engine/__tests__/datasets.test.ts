@@ -53,3 +53,14 @@ test('regional latitude band metadata defines valid [-90, 90] bounds', () => {
   assert.equal(validateLatitudeBounds(-95, 10), false);
   assert.equal(validateLatitudeBounds(30, 10), false);
 });
+
+import { rebaselineAnomalySeries } from '../climateModels.ts';
+
+test('rebaselineAnomalySeries shifts anomalies so baseline window mean is zero', () => {
+  const years = [1951, 1952, 1953, 2000, 2001];
+  const vals = [0.1, 0.2, 0.3, 1.0, 1.2];
+  const res = rebaselineAnomalySeries(years, vals, 1951, 1953);
+  assert.equal(res.baselineMean, 0.2);
+  assert.equal(res.sampleCount, 3);
+  assert.deepEqual(res.rebaselined, [-0.1, 0, 0.1, 0.8, 1.0]);
+});
