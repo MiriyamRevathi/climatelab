@@ -270,3 +270,19 @@ export interface InputValidationResult {
   errors: ScientificDiagnostic[];
   warnings: ScientificDiagnostic[];
 }
+
+export interface ReferenceModelFixture<TInput = Record<string, unknown>, TExpected = Record<string, number>> {
+  id: string;
+  modelId: string;
+  description: string;
+  input: TInput;
+  expected: TExpected;
+  tolerance: number;
+  units: Record<string, string>;
+}
+
+export interface FixtureVerificationResult {
+  passed: boolean;
+  total: number;
+  failures: string[];
+}

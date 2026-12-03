@@ -2,6 +2,7 @@ import {
   BiodiversityParams,
   CarbonCalculatorState,
   DeforestationParams,
+  FixtureVerificationResult,
   GreenhouseParams,
   InputValidationResult,
   LinearRegressionResult,
@@ -12,6 +13,7 @@ import {
   PhysicalDimension,
   PrecipitationParams,
   QuantityWithUnit,
+  ReferenceModelFixture,
   RenewableParams,
   RiskAssessmentParams,
   ScenarioParameters,
@@ -349,6 +351,78 @@ export function validateOceanInputs(params: OceanParams): InputValidationResult 
     .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
     .filter((d): d is ScientificDiagnostic => d !== null);
   return summarizeValidation(diagnostics);
+}
+
+export const DETERMINISTIC_REFERENCE_FIXTURES: ReferenceModelFixture[] = [
+  {
+    id: 'rf_preindustrial_baseline',
+    modelId: 'radiative_forcing',
+    description: 'Pre-industrial reference state yields zero net radiative forcing and zero equilibrium warming.',
+    input: { co2Ppm: 280, ch4Ppb: 722, n2oPpb: 270, aerosolWm2: 0, albedoDelta: 0, ecsCelsius: 3.0 },
+    expected: { co2Wm2: 0, ch4Wm2: 0, n2oWm2: 0, totalWm2: 0, equilibriumWarmingC: 0 },
+    tolerance: 1e-3,
+    units: { co2Wm2: 'W m^-2', totalWm2: 'W m^-2', equilibriumWarmingC: 'delta_degC' },
+  },
+  {
+    id: 'rf_doubled_co2',
+    modelId: 'radiative_forcing',
+    description: 'Doubled CO2 (560 ppm) yields 5.35 * ln(2) ~= 3.708 W m^-2 forcing and ~3.007 degC equilibrium warming at ECS=3.0.',
+    input: { co2Ppm: 560, ch4Ppb: 722, n2oPpb: 270, aerosolWm2: 0, albedoDelta: 0, ecsCelsius: 3.0 },
+    expected: { co2Wm2: 3.708, totalWm2: 3.708, equilibriumWarmingC: 3.007 },
+    tolerance: 2e-3,
+    units: { co2Wm2: 'W m^-2', totalWm2: 'W m^-2', equilibriumWarmingC: 'delta_degC' },
+  },
+  {
+    id: 'ols_exact_affine',
+    modelId: 'linear_regression',
+    description: 'Exact linear series y = 2x + 1 produces slope=2, intercept=1, rSquared=1.',
+    input: { xs: [1, 2, 3, 4], ys: [3, 5, 7, 9] },
+    expected: { slope: 2, intercept: 1, rSquared: 1, trendPerDecade: 20 },
+    tolerance: 1e-4,
+    units: { slope: 'unit/yr', intercept: 'unit', rSquared: 'dimensionless', trendPerDecade: 'unit/decade' },
+  },
+];
+
+export function verifyReferenceFixtures(): FixtureVerificationResult {
+  const failures: string[] = [];
+
+  for (const fixture of DETERMINISTIC_REFERENCE_FIXTURES) {
+    let actual: Record<string, number> = {};
+    if (fixture.modelId === 'radiative_forcing') {
+      const inp = fixture.input as Record<string, number>;
+      const res = calculateRadiativeForcing(
+        inp.co2Ppm,
+        inp.ch4Ppb,
+        inp.n2oPpb,
+        inp.aerosolWm2,
+        inp.albedoDelta,
+        inp.ecsCelsius
+      );
+      actual = { ...res };
+    } else if (fixture.modelId === 'linear_regression') {
+      const inp = fixture.input as { xs: number[]; ys: number[] };
+      const res = computeLinearRegression(inp.xs, inp.ys);
+      actual = { ...res };
+    } else {
+      failures.push(`${fixture.id}: unsupported modelId "${fixture.modelId}"`);
+      continue;
+    }
+
+    for (const [key, expectedVal] of Object.entries(fixture.expected)) {
+      const got = actual[key];
+      if (!Number.isFinite(got) || Math.abs(got - expectedVal) > fixture.tolerance) {
+        failures.push(
+          `${fixture.id}.${key}: expected ${expectedVal} +/- ${fixture.tolerance}, got ${got}`
+        );
+      }
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    total: DETERMINISTIC_REFERENCE_FIXTURES.length,
+    failures,
+  };
 }
 
 export const PHYSICAL_CONSTANTS = {
