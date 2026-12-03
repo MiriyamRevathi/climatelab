@@ -2636,3 +2636,15 @@ export function computeAnnualWaterBalanceDiagnostics(params: PrecipitationParams
     droughtClassification: sim.droughtClassification,
   };
 }
+
+export const BIOME_CARBON_PROVENANCE_METADATA = (
+  Object.keys(BIOME_CARBON_DENSITY_TC_HA) as DeforestationParams['biome'][]
+).map((biome) => ({
+  biome,
+  label: BIOME_CARBON_DENSITY_TC_HA[biome].label,
+  biomassDensityTcPerHa: BIOME_CARBON_DENSITY_TC_HA[biome].biomass,
+  soilDensityTcPerHa: BIOME_CARBON_DENSITY_TC_HA[biome].soil,
+  regrowthRatePerYr: BIOME_CARBON_DENSITY_TC_HA[biome].regrowthRate,
+  unit: 'tC / ha',
+  provenance: 'Illustrative biome-average educational carbon density parameters',
+}));
