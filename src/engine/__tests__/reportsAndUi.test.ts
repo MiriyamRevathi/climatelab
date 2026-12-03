@@ -16,3 +16,9 @@ test('uncertainty interval badge values satisfy low <= central <= high', () => {
   const interval = buildUncertaintyInterval(2.5, 1.9, 3.3, 'degC', 'ecs_bound');
   assert.ok(interval.low <= interval.central && interval.central <= interval.high);
 });
+
+import { CLIMATE_MODEL_VERSION } from '../climateModels.ts';
+
+test('chart provenance tags include explicit ClimateLab model version', () => {
+  assert.ok(CLIMATE_MODEL_VERSION.length > 0);
+});

@@ -295,13 +295,20 @@ export function ChartToolbar({
   onExportCsv,
   onExportSvg,
   onReset,
+  provenanceTag,
 }: {
   onExportCsv?: () => void;
   onExportSvg?: () => void;
   onReset?: () => void;
+  provenanceTag?: string;
 }) {
   return (
     <div className="flex items-center gap-1.5">
+      {provenanceTag && (
+        <span className="text-[11px] font-mono text-[#6D5B97] dark:text-[#B8A9E3] mr-1">
+          {provenanceTag}
+        </span>
+      )}
       {onReset && (
         <ActionButton variant="subtle" onClick={onReset}>
           <RotateCcw className="w-3.5 h-3.5" />
