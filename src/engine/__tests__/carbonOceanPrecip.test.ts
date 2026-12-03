@@ -35,3 +35,11 @@ test('calculateCarbonFootprintWithOverrides adjusts transport and heating emissi
   const efficient = calculateCarbonFootprintWithOverrides(SAMPLE_CARBON, { gasolineKgPerKm: 0.12 });
   assert.ok(efficient.netTotalTons < base.netTotalTons);
 });
+
+import { computeCarbonFootprintUncertainty } from '../climateModels.ts';
+
+test('computeCarbonFootprintUncertainty brackets net emissions symmetrically', () => {
+  const band = computeCarbonFootprintUncertainty(SAMPLE_CARBON, 15);
+  assert.ok(band.low < band.central && band.central < band.high);
+  assert.equal(band.unit, 'tCO2e yr^-1');
+});
