@@ -92,3 +92,12 @@ test('buildPeriodComparisonSummary computes period shift across splitYear', () =
   assert.equal(summary.periodBCount, 2);
   assert.equal(summary.meanShift, 0.55);
 });
+
+import { DEFAULT_DATASET_CITATIONS } from '../../data/educationalDatasets.ts';
+
+test('DEFAULT_DATASET_CITATIONS provides explicit non-observational citations', () => {
+  for (const citation of Object.values(DEFAULT_DATASET_CITATIONS)) {
+    assert.equal(citation.sourceType, 'synthetic_educational');
+    assert.ok(citation.suggestedCitation.includes('Synthetic'));
+  }
+});
