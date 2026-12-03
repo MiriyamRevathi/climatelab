@@ -3,16 +3,19 @@ import {
   CarbonCalculatorState,
   DeforestationParams,
   GreenhouseParams,
+  InputValidationResult,
   LinearRegressionResult,
   ModelGovernanceAuditResult,
   ModelGovernanceMetadata,
   OceanParams,
+  ParameterBoundSpec,
   PhysicalDimension,
   PrecipitationParams,
   QuantityWithUnit,
   RenewableParams,
   RiskAssessmentParams,
   ScenarioParameters,
+  ScientificDiagnostic,
   SummaryStatistics,
   UnitDefinition,
 } from '../types/climate';
@@ -237,6 +240,115 @@ export function createQuantity(value: number, unit: string): QuantityWithUnit {
 
 export function formatQuantityWithUnit(quantity: QuantityWithUnit, decimals = 2): string {
   return `${round(quantity.value, decimals)} ${quantity.unit}`;
+}
+
+export const PHYSICAL_PARAMETER_BOUNDS: Record<string, ParameterBoundSpec> = {
+  co2Ppm: { field: 'co2Ppm', unit: 'ppm', hardMin: 150, hardMax: 2500, calibratedMin: 180, calibratedMax: 1200 },
+  ch4Ppb: { field: 'ch4Ppb', unit: 'ppb', hardMin: 300, hardMax: 6000, calibratedMin: 500, calibratedMax: 3500 },
+  n2oPpb: { field: 'n2oPpb', unit: 'ppb', hardMin: 180, hardMax: 1000, calibratedMin: 200, calibratedMax: 600 },
+  aerosolForcingWm2: { field: 'aerosolForcingWm2', unit: 'W m^-2', hardMin: -4.0, hardMax: 1.0, calibratedMin: -2.5, calibratedMax: 0.5 },
+  albedoDelta: { field: 'albedoDelta', unit: 'dimensionless', hardMin: -0.1, hardMax: 0.1, calibratedMin: -0.03, calibratedMax: 0.03 },
+  ecsCelsius: { field: 'ecsCelsius', unit: 'degC', hardMin: 0.8, hardMax: 8.0, calibratedMin: 1.5, calibratedMax: 5.5 },
+  horizonYears: { field: 'horizonYears', unit: 'yr', hardMin: 1, hardMax: 300, calibratedMin: 10, calibratedMax: 200 },
+  baselineEmissionsGtCO2: { field: 'baselineEmissionsGtCO2', unit: 'GtCO2 yr^-1', hardMin: 0, hardMax: 150, calibratedMin: 10, calibratedMax: 80 },
+  renewableAdoptionRatePct: { field: 'renewableAdoptionRatePct', unit: '%', hardMin: 0, hardMax: 100, calibratedMin: 0, calibratedMax: 100 },
+  warming2100C: { field: 'warming2100C', unit: 'delta_degC', hardMin: -2.0, hardMax: 10.0, calibratedMin: 0.5, calibratedMax: 6.0 },
+  coastalElevationMeters: { field: 'coastalElevationMeters', unit: 'm', hardMin: 0, hardMax: 100, calibratedMin: 0.2, calibratedMax: 20 },
+};
+
+export function validateParameterBounds(
+  field: string,
+  value: number,
+  bound: ParameterBoundSpec
+): ScientificDiagnostic | null {
+  if (!Number.isFinite(value)) {
+    return {
+      code: 'NON_FINITE_INPUT',
+      severity: 'error',
+      field,
+      value,
+      expectedRange: [bound.hardMin, bound.hardMax],
+      message: `${field} must be a finite number (${bound.unit}).`,
+    };
+  }
+  if (value < bound.hardMin || value > bound.hardMax) {
+    return {
+      code: 'OUT_OF_PHYSICAL_BOUNDS',
+      severity: 'error',
+      field,
+      value,
+      expectedRange: [bound.hardMin, bound.hardMax],
+      message: `${field} = ${value} ${bound.unit} is outside physical bounds [${bound.hardMin}, ${bound.hardMax}].`,
+    };
+  }
+  if (
+    bound.calibratedMin !== undefined &&
+    bound.calibratedMax !== undefined &&
+    (value < bound.calibratedMin || value > bound.calibratedMax)
+  ) {
+    return {
+      code: 'OUTSIDE_CALIBRATED_RANGE',
+      severity: 'warning',
+      field,
+      value,
+      expectedRange: [bound.calibratedMin, bound.calibratedMax],
+      message: `${field} = ${value} ${bound.unit} lies outside calibrated educational range [${bound.calibratedMin}, ${bound.calibratedMax}].`,
+    };
+  }
+  return null;
+}
+
+function summarizeValidation(diagnostics: ScientificDiagnostic[]): InputValidationResult {
+  const errors = diagnostics.filter((d) => d.severity === 'error');
+  const warnings = diagnostics.filter((d) => d.severity === 'warning');
+  return {
+    valid: errors.length === 0,
+    diagnostics,
+    errors,
+    warnings,
+  };
+}
+
+export function validateGreenhouseInputs(params: GreenhouseParams): InputValidationResult {
+  const checks: Array<[string, number, ParameterBoundSpec]> = [
+    ['co2Ppm', params.co2Ppm, PHYSICAL_PARAMETER_BOUNDS.co2Ppm],
+    ['ch4Ppb', params.ch4Ppb, PHYSICAL_PARAMETER_BOUNDS.ch4Ppb],
+    ['n2oPpb', params.n2oPpb, PHYSICAL_PARAMETER_BOUNDS.n2oPpb],
+    ['aerosolForcingWm2', params.aerosolForcingWm2, PHYSICAL_PARAMETER_BOUNDS.aerosolForcingWm2],
+    ['albedoDelta', params.albedoDelta, PHYSICAL_PARAMETER_BOUNDS.albedoDelta],
+    ['ecsCelsius', params.ecsCelsius, PHYSICAL_PARAMETER_BOUNDS.ecsCelsius],
+    ['horizonYears', params.horizonYears, PHYSICAL_PARAMETER_BOUNDS.horizonYears],
+  ];
+  const diagnostics = checks
+    .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
+    .filter((d): d is ScientificDiagnostic => d !== null);
+  return summarizeValidation(diagnostics);
+}
+
+export function validateScenarioInputs(scenario: ScenarioParameters): InputValidationResult {
+  const checks: Array<[string, number, ParameterBoundSpec]> = [
+    ['baselineEmissionsGtCO2', scenario.baselineEmissionsGtCO2, PHYSICAL_PARAMETER_BOUNDS.baselineEmissionsGtCO2],
+    ['renewableAdoptionRatePct', scenario.renewableAdoptionRatePct, PHYSICAL_PARAMETER_BOUNDS.renewableAdoptionRatePct],
+    ['ecsCelsius', scenario.ecsCelsius, PHYSICAL_PARAMETER_BOUNDS.ecsCelsius],
+    ['durationYears', scenario.durationYears, PHYSICAL_PARAMETER_BOUNDS.horizonYears],
+    ['albedoShift', scenario.albedoShift, PHYSICAL_PARAMETER_BOUNDS.albedoDelta],
+  ];
+  const diagnostics = checks
+    .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
+    .filter((d): d is ScientificDiagnostic => d !== null);
+  return summarizeValidation(diagnostics);
+}
+
+export function validateOceanInputs(params: OceanParams): InputValidationResult {
+  const checks: Array<[string, number, ParameterBoundSpec]> = [
+    ['warming2100C', params.warming2100C, PHYSICAL_PARAMETER_BOUNDS.warming2100C],
+    ['ecsCelsius', params.ecsCelsius, PHYSICAL_PARAMETER_BOUNDS.ecsCelsius],
+    ['coastalElevationMeters', params.coastalElevationMeters, PHYSICAL_PARAMETER_BOUNDS.coastalElevationMeters],
+  ];
+  const diagnostics = checks
+    .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
+    .filter((d): d is ScientificDiagnostic => d !== null);
+  return summarizeValidation(diagnostics);
 }
 
 export const PHYSICAL_CONSTANTS = {

@@ -254,3 +254,19 @@ export interface QuantityWithUnit {
   unit: string;
   dimension: PhysicalDimension;
 }
+
+export interface ParameterBoundSpec {
+  field: string;
+  unit: string;
+  hardMin: number;
+  hardMax: number;
+  calibratedMin?: number;
+  calibratedMax?: number;
+}
+
+export interface InputValidationResult {
+  valid: boolean;
+  diagnostics: ScientificDiagnostic[];
+  errors: ScientificDiagnostic[];
+  warnings: ScientificDiagnostic[];
+}
