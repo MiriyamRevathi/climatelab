@@ -34,3 +34,11 @@ test('cleanNumericSeries supports drop, zero-fill, and linear interpolation', ()
   assert.deepEqual(cleanNumericSeries(raw, 'zero'), { cleaned: [1.0, 0, 3.0, 0, 5.0], missingCount: 2 });
   assert.deepEqual(cleanNumericSeries(raw, 'linear_interpolate'), { cleaned: [1.0, 2.0, 3.0, 4.0, 5.0], missingCount: 2 });
 });
+
+import { convertTemperatureAnomalyDelta } from '../climateModels.ts';
+
+test('convertTemperatureAnomalyDelta preserves C/K equivalence and scales F by 1.8', () => {
+  assert.equal(convertTemperatureAnomalyDelta(1.5, 'C'), 1.5);
+  assert.equal(convertTemperatureAnomalyDelta(1.5, 'K'), 1.5);
+  assert.equal(convertTemperatureAnomalyDelta(1.5, 'F'), 2.7);
+});

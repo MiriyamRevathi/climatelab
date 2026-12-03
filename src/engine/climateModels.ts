@@ -2216,3 +2216,18 @@ export function cleanNumericSeries(
   }
   return { cleaned: out, missingCount };
 }
+
+export type TemperatureDisplayUnit = 'C' | 'K' | 'F';
+
+export function convertTemperatureAnomalyDelta(
+  deltaCelsius: number,
+  targetUnit: TemperatureDisplayUnit
+): number {
+  if (!Number.isFinite(deltaCelsius)) {
+    throw new Error(`Temperature anomaly must be finite (received ${deltaCelsius}).`);
+  }
+  if (targetUnit === 'F') {
+    return round(deltaCelsius * 1.8, 3);
+  }
+  return round(deltaCelsius, 3);
+}
