@@ -1962,3 +1962,41 @@ export function checkTwoBoxEnergyConservation(
     surfaceAboveDeep,
   };
 }
+
+export interface SensitivityRunSummary {
+  ecsCelsius: number;
+  finalSurfaceTempC: number;
+  finalOceanHeatZJ: number;
+  monotonic: boolean;
+}
+
+export function runClimateSensitivityEnvelope(
+  params: GreenhouseParams,
+  ecsValues: number[] = [1.5, 3.0, 4.5]
+): {
+  runs: SensitivityRunSummary[];
+  monotonicWithEcs: boolean;
+  spreadC: number;
+} {
+  const sortedEcs = [...ecsValues].sort((a, b) => a - b);
+  const runs: SensitivityRunSummary[] = sortedEcs.map((ecs) => {
+    const sim = runTwoBoxGreenhouseSimulation({ ...params, ecsCelsius: ecs });
+    const last = sim.series[sim.series.length - 1];
+    const monotonic = sim.series.every((pt, idx) => idx === 0 || pt.surfaceTempC >= sim.series[idx - 1].surfaceTempC - 1e-3);
+    return {
+      ecsCelsius: ecs,
+      finalSurfaceTempC: last.surfaceTempC,
+      finalOceanHeatZJ: last.oceanHeatZJ,
+      monotonic,
+    };
+  });
+  let monotonicWithEcs = true;
+  for (let i = 1; i < runs.length; i++) {
+    if (runs[i].finalSurfaceTempC < runs[i - 1].finalSurfaceTempC) {
+      monotonicWithEcs = false;
+    }
+  }
+  const spreadC =
+    runs.length >= 2 ? round(runs[runs.length - 1].finalSurfaceTempC - runs[0].finalSurfaceTempC, 3) : 0;
+  return { runs, monotonicWithEcs, spreadC };
+}
