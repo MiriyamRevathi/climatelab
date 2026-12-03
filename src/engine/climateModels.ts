@@ -2990,3 +2990,29 @@ export function buildDashboardCrossModuleSnapshot(project: ClimateProject): {
     residualRiskIndex: risk.compositeMitigated,
   };
 }
+
+export function buildReportParameterAppendix(project: ClimateProject): {
+  projectId: string;
+  modelVersion: string;
+  projectHash: string;
+  scenarioCount: number;
+  activeScenarioId: string;
+} {
+  return {
+    projectId: project.id,
+    modelVersion: CLIMATE_MODEL_VERSION,
+    projectHash: computeDeterministicHash({
+      scenarios: project.scenarios,
+      greenhouse: project.greenhouse,
+      carbon: project.carbon,
+      ocean: project.ocean,
+      precipitation: project.precipitation,
+      deforestation: project.deforestation,
+      renewables: project.renewables,
+      biodiversity: project.biodiversity,
+      risk: project.risk,
+    }),
+    scenarioCount: project.scenarios.length,
+    activeScenarioId: project.activeScenarioId,
+  };
+}
