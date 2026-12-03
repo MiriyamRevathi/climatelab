@@ -369,3 +369,18 @@ export interface ReproducibleRunEnvelope<TInput, TOutput> {
   input: TInput;
   output: TOutput;
 }
+
+export type ScientificLayerName =
+  | 'engine_ts'
+  | 'engine_python'
+  | 'synthetic_data'
+  | 'ui_presentation'
+  | 'local_storage';
+
+export interface ModelBoundarySpec {
+  modelId: string;
+  layer: ScientificLayerName;
+  inScope: string[];
+  outOfScope: string[];
+  coupledDependencies: string[];
+}
