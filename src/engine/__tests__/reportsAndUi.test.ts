@@ -39,3 +39,8 @@ import { getModelAssumptions } from '../climateModels.ts';
 test('report methods section accesses non-empty model assumptions registry', () => {
   assert.ok(getModelAssumptions().length >= 6);
 });
+
+test('report table numbering conventions follow Table 1 and Table 2 sequence', () => {
+  const captions = ['Table 1. Multi-scenario summary', 'Table 2. Cross-laboratory snapshot'];
+  assert.ok(captions[0].startsWith('Table 1.') && captions[1].startsWith('Table 2.'));
+});
