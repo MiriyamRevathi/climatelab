@@ -109,3 +109,30 @@ test('computeAnnualWaterBalanceDiagnostics reflects moisture deficit under Medit
   assert.ok(wb.speiProxy < 0);
   assert.ok(wb.aridityRatioPToPet < 1);
 });
+
+import { runOceanSeaLevelSimulation, runPrecipitationSimulation } from '../climateModels.ts';
+
+test('hydrology regression: ocean rise increases monotonically with warming2100C', () => {
+  const cool = runOceanSeaLevelSimulation({ ...SAMPLE_OCEAN, warming2100C: 1.6 });
+  const warm = runOceanSeaLevelSimulation({ ...SAMPLE_OCEAN, warming2100C: 3.6 });
+  assert.ok(warm.total2100M > cool.total2100M);
+});
+
+test('hydrology regression: higher evaporation sensitivity raises PET and deepens drought proxy', () => {
+  const lowEvap = runPrecipitationSimulation({
+    region: 'arid',
+    warmingC: 2.5,
+    baselineAnnualMm: 280,
+    droughtIntensityFactor: 1.2,
+    evaporationSensitivity: 0.9,
+  });
+  const highEvap = runPrecipitationSimulation({
+    region: 'arid',
+    warmingC: 2.5,
+    baselineAnnualMm: 280,
+    droughtIntensityFactor: 1.2,
+    evaporationSensitivity: 1.4,
+  });
+  assert.ok(highEvap.annualPetMm > lowEvap.annualPetMm);
+  assert.ok(highEvap.droughtIndexSpei <= lowEvap.droughtIndexSpei);
+});
