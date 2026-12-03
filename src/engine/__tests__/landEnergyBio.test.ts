@@ -38,3 +38,23 @@ test('compareDeforestationScenarios quantifies avoided CO2 from reforestation', 
   assert.ok(diff.areaDifferenceMha > 0);
   assert.ok(diff.avoidedEmissionsGtCO2 > 0);
 });
+
+import { verifyRenewableDispatchBalance } from '../climateModels.ts';
+import type { RenewableParams } from '../../types/climate.ts';
+
+const SAMPLE_RENEWABLES: RenewableParams = {
+  annualDemandTwh: 4200,
+  demandGrowthPctYr: 1.4,
+  solarCapacityGw: 1450,
+  windCapacityGw: 720,
+  solarCapacityFactorPct: 21,
+  windCapacityFactorPct: 36,
+  batteryStorageGwh: 320,
+  fossilGridIntensityKgKwh: 0.58,
+  horizonYears: 25,
+};
+
+test('verifyRenewableDispatchBalance confirms solar + wind + fossil meets demand every year', () => {
+  const res = verifyRenewableDispatchBalance(SAMPLE_RENEWABLES);
+  assert.equal(res.balanced, true, `Residual too high: ${res.maxResidualTwh} TWh`);
+});

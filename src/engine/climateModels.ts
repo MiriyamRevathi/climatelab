@@ -2681,3 +2681,19 @@ export function compareDeforestationScenarios(
     avoidedEmissionsGtCO2: round(baseRun.netCarbonDeltaGtCO2 - altRun.netCarbonDeltaGtCO2, 2),
   };
 }
+
+export function verifyRenewableDispatchBalance(params: RenewableParams): {
+  balanced: boolean;
+  maxResidualTwh: number;
+} {
+  const sim = runRenewableSimulation(params);
+  let maxResidualTwh = 0;
+  for (const pt of sim.series) {
+    const residual = Math.abs(pt.demandTwh - (pt.solarTwh + pt.windTwh + pt.fossilTwh));
+    maxResidualTwh = Math.max(maxResidualTwh, residual);
+  }
+  return {
+    balanced: maxResidualTwh <= 0.5,
+    maxResidualTwh: round(maxResidualTwh, 3),
+  };
+}
