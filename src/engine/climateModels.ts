@@ -2756,3 +2756,24 @@ export function sweepBiodiversityThermalPhSensitivity(
     };
   });
 }
+
+export function buildBiodiversityExportRows(params: BiodiversityParams): Array<{
+  biome: string;
+  habitatIntactPct: number;
+  thermalSuitabilityPct: number;
+  speciesRetentionPct: number;
+  riskTier: string;
+  warmingC: number;
+  oceanPhDrop: number;
+}> {
+  const res = runBiodiversityModel(params);
+  return res.biomes.map((b) => ({
+    biome: b.biome,
+    habitatIntactPct: b.habitatIntactPct,
+    thermalSuitabilityPct: b.thermalSuitabilityPct,
+    speciesRetentionPct: b.speciesRetentionPct,
+    riskTier: b.riskTier,
+    warmingC: params.warmingC,
+    oceanPhDrop: params.oceanPhDrop,
+  }));
+}

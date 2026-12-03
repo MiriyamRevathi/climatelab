@@ -99,3 +99,16 @@ test('sweepBiodiversityThermalPhSensitivity shows declining species retention as
   assert.ok(sweep[2].meanSpeciesIndex < sweep[0].meanSpeciesIndex);
   assert.ok(sweep[2].atRiskBiomeCount >= sweep[0].atRiskBiomeCount);
 });
+
+import { buildBiodiversityExportRows } from '../climateModels.ts';
+
+test('buildBiodiversityExportRows formats 6 biome rows with parameter provenance', () => {
+  const rows = buildBiodiversityExportRows({
+    warmingC: 2.4,
+    habitatLossPct: 20,
+    conservationProtectionPct: 30,
+    oceanPhDrop: 0.22,
+  });
+  assert.equal(rows.length, 6);
+  assert.equal(rows[0].warmingC, 2.4);
+});
