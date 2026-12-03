@@ -11,7 +11,7 @@ import {
   parseCsvText,
   rowsToCsv,
 } from './src/data/educationalDatasets.ts';
-import { atomicWriteJsonFile } from './src/services/storageHelpers.ts';
+import { atomicWriteJsonFile, pruneBackupSnapshots } from './src/services/storageHelpers.ts';
 import type { ClimateProject } from './src/types/climate.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -110,15 +110,7 @@ function createBackup(projectId: string): void {
   const backupName = `${projectId}__${stamp}.bak.json`;
   fs.copyFileSync(srcPath, path.join(BACKUPS_DIR, backupName));
 
-  // Keep most recent 30 backups to avoid unbounded disk growth
-  const allBackups = fs
-    .readdirSync(BACKUPS_DIR)
-    .filter((f) => f.endsWith('.bak.json'))
-    .sort()
-    .reverse();
-  for (const old of allBackups.slice(30)) {
-    fs.unlinkSync(path.join(BACKUPS_DIR, old));
-  }
+  pruneBackupSnapshots(BACKUPS_DIR, 30);
 }
 
 function validateProjectPayload(body: unknown): ClimateProject {
