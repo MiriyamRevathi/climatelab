@@ -49,3 +49,12 @@ test('pruneBackupSnapshots enforces backup retention cap cleanly', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+import { createDefaultProject } from '../../data/educationalDatasets.ts';
+import { computeProjectChangedSections } from '../../services/projectApi.ts';
+
+test('computeProjectChangedSections detects modified modules accurately', () => {
+  const a = createDefaultProject('p-diff', 'Diff Study');
+  const b = { ...a, greenhouse: { ...a.greenhouse, co2Ppm: 620 } };
+  assert.deepEqual(computeProjectChangedSections(a, b), ['greenhouse']);
+});
