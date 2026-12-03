@@ -43,3 +43,13 @@ test('computeAdaptationBenefitSummary quantifies avoided risk and respects 45% c
   assert.ok(fullAdapt.riskPointsAvoided > 0);
   assert.ok(fullAdapt.relativeReductionPct <= 46);
 });
+
+import { runRiskTornadoSensitivity } from '../climateModels.ts';
+
+test('runRiskTornadoSensitivity returns drivers sorted descending by swing', () => {
+  const bars = runRiskTornadoSensitivity(SAMPLE_RISK);
+  assert.equal(bars.length, 4);
+  for (let i = 1; i < bars.length; i++) {
+    assert.ok(bars[i - 1].swing >= bars[i].swing);
+  }
+});
