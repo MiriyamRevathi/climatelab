@@ -2742,3 +2742,17 @@ export function validateBiodiversityInputs(params: BiodiversityParams): InputVal
     .filter((d): d is ScientificDiagnostic => d !== null);
   return summarizeValidation(diagnostics);
 }
+
+export function sweepBiodiversityThermalPhSensitivity(
+  base: BiodiversityParams,
+  warmingLevelsC: number[] = [1.5, 2.5, 3.5]
+): Array<{ warmingC: number; meanSpeciesIndex: number; atRiskBiomeCount: number }> {
+  return warmingLevelsC.map((w) => {
+    const res = runBiodiversityModel({ ...base, warmingC: w });
+    return {
+      warmingC: w,
+      meanSpeciesIndex: res.meanSpeciesIndex,
+      atRiskBiomeCount: res.atRiskBiomeCount,
+    };
+  });
+}
