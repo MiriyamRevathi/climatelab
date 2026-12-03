@@ -28,6 +28,21 @@ def _methane_n2o_overlap(m: float, n: float) -> float:
     )
 
 
+def methane_n2o_overlap(m: float, n: float) -> float:
+    """Public Myhre et al. (1998) CH4/N2O band-overlap term."""
+    return _methane_n2o_overlap(m, n)
+
+
+def validate_forcing_components(breakdown: Dict[str, float]) -> Dict[str, float | bool]:
+    """Verify radiative forcing components are finite and sum to total_wm2 within rounding."""
+    keys = ("co2_wm2", "ch4_wm2", "n2o_wm2", "aerosol_wm2", "albedo_wm2", "total_wm2")
+    if not all(k in breakdown and math.isfinite(float(breakdown[k])) for k in keys):
+        return {"valid": False, "residual_wm2": float("inf")}
+    component_sum = sum(float(breakdown[k]) for k in keys[:-1])
+    residual = abs(float(breakdown["total_wm2"]) - component_sum)
+    return {"valid": residual <= 5e-3, "residual_wm2": round(residual, 6)}
+
+
 def calculate_radiative_forcing(
     co2_ppm: float,
     ch4_ppb: float = 1925.0,

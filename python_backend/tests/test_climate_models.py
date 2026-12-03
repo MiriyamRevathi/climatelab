@@ -10,7 +10,9 @@ from climate_engine import (
     calculate_carbon_footprint_tons,
     calculate_radiative_forcing,
     compute_linear_regression,
+    methane_n2o_overlap,
     run_two_box_ebm,
+    validate_forcing_components,
 )
 
 
@@ -51,6 +53,13 @@ def test_albedo_and_methane_forcing_signs():
         co2_ppm=420.0, ch4_ppb=1200.0, n2o_ppb=336.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
     )
     assert high_ch4["ch4_wm2"] > low_ch4["ch4_wm2"]
+
+
+def test_forcing_components_additivity_and_overlap():
+    breakdown = calculate_radiative_forcing(450.0, 1950.0, 340.0, -0.45, -0.002, 3.2)
+    check = validate_forcing_components(breakdown)
+    assert check["valid"] is True
+    assert methane_n2o_overlap(2200.0, 350.0) > methane_n2o_overlap(722.0, 270.0)
 
 
 def test_two_box_ebm_monotonic_warming():

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   PHYSICAL_CONSTANTS,
   calculateRadiativeForcing,
+  computeMethaneN2OOverlap,
+  validateForcingComponents,
 } from '../climateModels.ts';
 
 test('pre-industrial baseline yields exact zero radiative forcing across components', () => {
@@ -37,4 +39,15 @@ test('greenhouse gases are monotonically increasing and positive albedo cools', 
   const brightAlbedo = calculateRadiativeForcing(420, 1900, 336, 0, 0.01, 3.0);
   assert.ok(brightAlbedo.albedoWm2 < 0);
   assert.ok(Math.abs(brightAlbedo.albedoWm2 - -(1361 / 4) * 0.01) < 1e-3);
+});
+
+test('forcing components sum to totalWm2 and Myhre overlap increases monotonically', () => {
+  const breakdown = calculateRadiativeForcing(450, 1950, 340, -0.45, -0.002, 3.2);
+  const check = validateForcingComponents(breakdown);
+  assert.equal(check.valid, true);
+  assert.ok(check.residualWm2 <= 5e-3);
+
+  const overlapLow = computeMethaneN2OOverlap(722, 270);
+  const overlapHigh = computeMethaneN2OOverlap(2200, 350);
+  assert.ok(overlapHigh > overlapLow);
 });

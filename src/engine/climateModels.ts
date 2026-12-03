@@ -808,7 +808,7 @@ export const PHYSICAL_CONSTANTS = {
 };
 
 // Myhre et al. (1998) / IPCC AR5 overlap helper for CH4 and N2O
-function methaneN2OOverlap(m: number, n: number): number {
+export function computeMethaneN2OOverlap(m: number, n: number): number {
   const mn = Math.max(m * n, 1e-6);
   return (
     0.47 *
@@ -830,6 +830,32 @@ export interface RadiativeForcingBreakdown {
   equilibriumWarmingC: number;
 }
 
+export function validateForcingComponents(breakdown: RadiativeForcingBreakdown): {
+  valid: boolean;
+  residualWm2: number;
+} {
+  const values = [
+    breakdown.co2Wm2,
+    breakdown.ch4Wm2,
+    breakdown.n2oWm2,
+    breakdown.aerosolWm2,
+    breakdown.albedoWm2,
+    breakdown.totalWm2,
+    breakdown.equilibriumWarmingC,
+  ];
+  if (!values.every((v) => Number.isFinite(v))) {
+    return { valid: false, residualWm2: Number.POSITIVE_INFINITY };
+  }
+  const sum =
+    breakdown.co2Wm2 +
+    breakdown.ch4Wm2 +
+    breakdown.n2oWm2 +
+    breakdown.aerosolWm2 +
+    breakdown.albedoWm2;
+  const residualWm2 = round(Math.abs(breakdown.totalWm2 - sum), 6);
+  return { valid: residualWm2 <= 5e-3, residualWm2 };
+}
+
 export function calculateRadiativeForcing(
   co2Ppm: number,
   ch4Ppb: number,
@@ -846,16 +872,16 @@ export function calculateRadiativeForcing(
 
   const ch4Wm2 =
     0.036 * (Math.sqrt(safeCh4) - Math.sqrt(PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB)) -
-    (methaneN2OOverlap(safeCh4, PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB) -
-      methaneN2OOverlap(
+    (computeMethaneN2OOverlap(safeCh4, PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB) -
+      computeMethaneN2OOverlap(
         PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB,
         PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB
       ));
 
   const n2oWm2 =
     0.12 * (Math.sqrt(safeN2o) - Math.sqrt(PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB)) -
-    (methaneN2OOverlap(PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB, safeN2o) -
-      methaneN2OOverlap(
+    (computeMethaneN2OOverlap(PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB, safeN2o) -
+      computeMethaneN2OOverlap(
         PHYSICAL_CONSTANTS.CH4_PREINDUSTRIAL_PPB,
         PHYSICAL_CONSTANTS.N2O_PREINDUSTRIAL_PPB
       ));
