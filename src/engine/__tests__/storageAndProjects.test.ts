@@ -76,3 +76,23 @@ test('buildDatasetValidationReport captures valid vs skipped row counts', () => 
   assert.equal(report.validRowCount, 1);
   assert.equal(report.skippedRowCount, 1);
 });
+
+import { filterDatasetsByQuery } from '../../services/projectApi.ts';
+import type { DatasetMetadata } from '../../types/climate.ts';
+
+test('filterDatasetsByQuery matches title, sourceLabel, and column names', () => {
+  const items: DatasetMetadata[] = [
+    {
+      name: 'global_temperature_synthetic',
+      filename: 'global_temperature_synthetic.csv',
+      title: 'Global Temperature Synthetic',
+      sourceLabel: 'Synthetic Educational Dataset',
+      isSynthetic: true,
+      units: 'degC',
+      rowCount: 146,
+      columns: ['year', 'globalAnomalyC'],
+    },
+  ];
+  assert.equal(filterDatasetsByQuery(items, 'globalAnomalyC').length, 1);
+  assert.equal(filterDatasetsByQuery(items, 'nonexistent').length, 0);
+});
