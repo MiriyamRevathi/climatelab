@@ -66,3 +66,10 @@ test('computeStorageRoundTripLosses computes battery throughput losses cleanly',
   assert.ok(loss.roundTripLossTwh > 0);
   assert.ok(loss.netDeliveredTwh < 1200);
 });
+
+import { RENEWABLE_LCOE_ASSUMPTIONS } from '../climateModels.ts';
+
+test('RENEWABLE_LCOE_ASSUMPTIONS exposes transparent learning and escalation factors', () => {
+  assert.ok(RENEWABLE_LCOE_ASSUMPTIONS.solarAnnualLearningFactor < 1);
+  assert.ok(RENEWABLE_LCOE_ASSUMPTIONS.fossilAnnualEscalationFactor > 1);
+});

@@ -2718,3 +2718,14 @@ export function computeStorageRoundTripLosses(
     netDeliveredTwh: round(Math.max(0, usableCleanTwh - roundTripLossTwh), 2),
   };
 }
+
+export const RENEWABLE_LCOE_ASSUMPTIONS = {
+  solarBaseUsdMwh: 38,
+  solarAnnualLearningFactor: 0.982,
+  windBaseUsdMwh: 44,
+  windAnnualLearningFactor: 0.988,
+  fossilBaseUsdMwh: 78,
+  fossilAnnualEscalationFactor: 1.012,
+  storageCostWeightUsdMwhPerRatio: 18,
+  notes: 'Stylized learning-curve LCOE educational parameterization; varies strongly by region and WACC.',
+} as const;
