@@ -1898,6 +1898,9 @@ export function detectAnomalies(
   values: number[],
   zThreshold = 1.8
 ): { index: number; value: number; zScore: number }[] {
+  if (!Number.isFinite(zThreshold) || zThreshold <= 0) {
+    throw new Error(`zThreshold must be a positive finite number (received ${zThreshold}).`);
+  }
   const stats = computeSummaryStatistics(values);
   if (stats.stdDev < 1e-9) return [];
   const anomalies: { index: number; value: number; zScore: number }[] = [];

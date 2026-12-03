@@ -268,3 +268,22 @@ def compute_moving_average(values: List[float], window_size: int) -> List[float 
         else:
             out.append(round(sum(values[idx - w + 1 : idx + 1]) / w, 3))
     return out
+
+
+def detect_anomalies(values: List[float], z_threshold: float = 1.8) -> List[Dict[str, float]]:
+    """Flag observations with |z-score| >= z_threshold."""
+    if not math.isfinite(z_threshold) or z_threshold <= 0.0:
+        raise ValueError("z_threshold must be a positive finite number")
+    if len(values) < 2:
+        return []
+    mean = sum(values) / len(values)
+    var = sum((v - mean) ** 2 for v in values) / len(values)
+    std = math.sqrt(var)
+    if std < 1e-9:
+        return []
+    out: List[Dict[str, float]] = []
+    for idx, val in enumerate(values):
+        z = (val - mean) / std
+        if abs(z) >= z_threshold:
+            out.append({"index": idx, "value": round(val, 3), "z_score": round(z, 2)})
+    return out
