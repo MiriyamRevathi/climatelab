@@ -520,3 +520,28 @@ export const DEFAULT_DATASET_CITATIONS: Record<string, DatasetCitationMetadata> 
     licenseOrScope: 'Educational synthetic benchmark; not for observational attribution.',
   },
 };
+
+export const CURRENT_PROJECT_SCHEMA_VERSION = '1.1.0';
+
+export function migrateProjectSchema(raw: Partial<ClimateProject>): ClimateProject {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `proj-${Date.now()}`;
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Migrated Climate Project';
+  const fallback = createDefaultProject(id, name);
+  return {
+    ...fallback,
+    ...raw,
+    id,
+    name,
+    version: CURRENT_PROJECT_SCHEMA_VERSION,
+    scenarios: Array.isArray(raw.scenarios) && raw.scenarios.length > 0 ? raw.scenarios : fallback.scenarios,
+    greenhouse: { ...fallback.greenhouse, ...(raw.greenhouse || {}) },
+    carbon: { ...fallback.carbon, ...(raw.carbon || {}) },
+    ocean: { ...fallback.ocean, ...(raw.ocean || {}) },
+    precipitation: { ...fallback.precipitation, ...(raw.precipitation || {}) },
+    deforestation: { ...fallback.deforestation, ...(raw.deforestation || {}) },
+    renewables: { ...fallback.renewables, ...(raw.renewables || {}) },
+    biodiversity: { ...fallback.biodiversity, ...(raw.biodiversity || {}) },
+    risk: { ...fallback.risk, ...(raw.risk || {}) },
+    notes: { ...fallback.notes, ...(raw.notes || {}) },
+  };
+}
