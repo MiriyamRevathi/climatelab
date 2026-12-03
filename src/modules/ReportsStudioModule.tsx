@@ -9,6 +9,8 @@ import {
   runIntegratedScenario,
   runOceanSeaLevelSimulation,
   runRenewableSimulation,
+  CLIMATE_MODEL_VERSION,
+  getModelAssumptions,
   runTwoBoxGreenhouseSimulation,
 } from '../engine/climateModels';
 import { ActionButton, ModuleHeader, Panel } from '../components/ui/LabPrimitives';
@@ -291,6 +293,9 @@ export function ReportsStudioModule({
           <p className="text-xs text-[#5B6862] dark:text-[#96A69F] leading-relaxed">
             {project.notes.methodologyNotes}
           </p>
+          <div className="text-[11px] font-mono text-[#6D5B97] dark:text-[#B8A9E3] pt-1">
+            Engine Version: {CLIMATE_MODEL_VERSION} · Documented Assumptions: {getModelAssumptions().length}
+          </div>
         </section>
       </article>
     </div>

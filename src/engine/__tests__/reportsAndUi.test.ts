@@ -33,3 +33,9 @@ test('buildDashboardCrossModuleSnapshot aggregates metrics across all core labs'
   assert.ok(snap.cleanGridSharePct > 0);
   assert.ok(snap.residualRiskIndex > 0);
 });
+
+import { getModelAssumptions } from '../climateModels.ts';
+
+test('report methods section accesses non-empty model assumptions registry', () => {
+  assert.ok(getModelAssumptions().length >= 6);
+});
