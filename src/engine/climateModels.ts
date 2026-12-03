@@ -2339,3 +2339,19 @@ export function computeForcingContributionShares(
     absSharePct: totalAbs > 1e-9 ? round((Math.abs(it.forcingWm2) / totalAbs) * 100, 1) : 0,
   }));
 }
+
+export interface ScenarioPresetWithProvenance {
+  presetId: string;
+  label: string;
+  provenanceNote: string;
+  parameters: ScenarioParameters;
+}
+
+export const SCENARIO_PRESETS_WITH_PROVENANCE: ScenarioPresetWithProvenance[] = STANDARD_BENCHMARK_SCENARIOS.map(
+  (scn) => ({
+    presetId: scn.id,
+    label: scn.name,
+    provenanceNote: `Educational ClimateLab benchmark (${CLIMATE_MODEL_VERSION}); not an official IPCC SSP archive.`,
+    parameters: { ...scn },
+  })
+);
