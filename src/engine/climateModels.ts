@@ -7,11 +7,14 @@ import {
   ModelGovernanceAuditResult,
   ModelGovernanceMetadata,
   OceanParams,
+  PhysicalDimension,
   PrecipitationParams,
+  QuantityWithUnit,
   RenewableParams,
   RiskAssessmentParams,
   ScenarioParameters,
   SummaryStatistics,
+  UnitDefinition,
 } from '../types/climate';
 
 /**
@@ -157,6 +160,83 @@ export function auditModelGovernanceRegistry(
     modelCount: entries.length,
     issues,
   };
+}
+
+export const CLIMATE_UNITS: Record<string, UnitDefinition> = {
+  ppm: { symbol: 'ppm', label: 'Parts per million', dimension: 'concentration', siUnit: 'mol/mol', scaleToSi: 1e-6, offsetToSi: 0 },
+  ppb: { symbol: 'ppb', label: 'Parts per billion', dimension: 'concentration', siUnit: 'mol/mol', scaleToSi: 1e-9, offsetToSi: 0 },
+  'W m^-2': { symbol: 'W m^-2', label: 'Watts per square meter', dimension: 'radiative_flux', siUnit: 'W m^-2', scaleToSi: 1, offsetToSi: 0 },
+  degC: { symbol: 'degC', label: 'Degrees Celsius', dimension: 'temperature', siUnit: 'K', scaleToSi: 1, offsetToSi: 273.15 },
+  K: { symbol: 'K', label: 'Kelvin', dimension: 'temperature', siUnit: 'K', scaleToSi: 1, offsetToSi: 0 },
+  delta_degC: { symbol: 'delta_degC', label: 'Temperature anomaly (degC)', dimension: 'temperature_anomaly', siUnit: 'delta_K', scaleToSi: 1, offsetToSi: 0 },
+  ZJ: { symbol: 'ZJ', label: 'Zettajoules', dimension: 'energy', siUnit: 'J', scaleToSi: 1e21, offsetToSi: 0 },
+  TWh: { symbol: 'TWh', label: 'Terawatt-hours', dimension: 'energy', siUnit: 'J', scaleToSi: 3.6e15, offsetToSi: 0 },
+  GtCO2: { symbol: 'GtCO2', label: 'Gigatonnes CO2', dimension: 'mass', siUnit: 'kg', scaleToSi: 1e12, offsetToSi: 0 },
+  GtC: { symbol: 'GtC', label: 'Gigatonnes Carbon', dimension: 'mass', siUnit: 'kg', scaleToSi: 3.6667e12, offsetToSi: 0 },
+  'GtCO2 yr^-1': { symbol: 'GtCO2 yr^-1', label: 'Annual CO2 emissions', dimension: 'mass_flux', siUnit: 'GtCO2 yr^-1', scaleToSi: 1, offsetToSi: 0 },
+  m: { symbol: 'm', label: 'Meters', dimension: 'length', siUnit: 'm', scaleToSi: 1, offsetToSi: 0 },
+  mm: { symbol: 'mm', label: 'Millimeters', dimension: 'length', siUnit: 'm', scaleToSi: 1e-3, offsetToSi: 0 },
+  '%': { symbol: '%', label: 'Percent', dimension: 'percentage', siUnit: '1', scaleToSi: 0.01, offsetToSi: 0 },
+  yr: { symbol: 'yr', label: 'Julian year', dimension: 'time', siUnit: 's', scaleToSi: 3.15576e7, offsetToSi: 0 },
+  dimensionless: { symbol: 'dimensionless', label: 'Dimensionless ratio', dimension: 'dimensionless', siUnit: '1', scaleToSi: 1, offsetToSi: 0 },
+};
+
+export function getUnitDefinition(unitSymbol: string): UnitDefinition | undefined {
+  return CLIMATE_UNITS[unitSymbol];
+}
+
+export function convertUnitValue(value: number, fromUnit: string, toUnit: string): number {
+  if (!Number.isFinite(value)) {
+    throw new Error(`Value must be a finite number for unit conversion (received ${value}).`);
+  }
+  const src = CLIMATE_UNITS[fromUnit];
+  const dst = CLIMATE_UNITS[toUnit];
+  if (!src) {
+    throw new Error(`Unknown unit "${fromUnit}".`);
+  }
+  if (!dst) {
+    throw new Error(`Unknown unit "${toUnit}".`);
+  }
+  if (src.dimension !== dst.dimension) {
+    throw new Error(
+      `Incompatible dimensions: cannot convert ${fromUnit} (${src.dimension}) to ${toUnit} (${dst.dimension}).`
+    );
+  }
+  if (fromUnit === toUnit) {
+    return value;
+  }
+  const siValue = value * src.scaleToSi + src.offsetToSi;
+  return (siValue - dst.offsetToSi) / dst.scaleToSi;
+}
+
+export function co2PpmToAtmosphericGtCO2(co2Ppm: number): number {
+  if (!Number.isFinite(co2Ppm) || co2Ppm < 0) {
+    throw new Error(`CO2 concentration must be a non-negative finite number (received ${co2Ppm}).`);
+  }
+  return co2Ppm * PHYSICAL_CONSTANTS.GTCO2_PER_PPM;
+}
+
+export function atmosphericGtCO2ToCo2Ppm(gtCo2: number): number {
+  if (!Number.isFinite(gtCo2) || gtCo2 < 0) {
+    throw new Error(`Atmospheric CO2 mass must be a non-negative finite number (received ${gtCo2}).`);
+  }
+  return gtCo2 / PHYSICAL_CONSTANTS.GTCO2_PER_PPM;
+}
+
+export function createQuantity(value: number, unit: string): QuantityWithUnit {
+  if (!Number.isFinite(value)) {
+    throw new Error(`Quantity value must be finite (received ${value}).`);
+  }
+  const def = CLIMATE_UNITS[unit];
+  if (!def) {
+    throw new Error(`Unknown unit "${unit}".`);
+  }
+  const dimension: PhysicalDimension = def.dimension;
+  return { value, unit, dimension };
+}
+
+export function formatQuantityWithUnit(quantity: QuantityWithUnit, decimals = 2): string {
+  return `${round(quantity.value, decimals)} ${quantity.unit}`;
 }
 
 export const PHYSICAL_CONSTANTS = {
