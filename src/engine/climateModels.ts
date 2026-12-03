@@ -2175,3 +2175,44 @@ export function runBenchmarkScenarioSuite(): {
     results[0].co22100Ppm < results[1].co22100Ppm && results[1].co22100Ppm < results[2].co22100Ppm;
   return { orderedWarming, orderedCo2, results };
 }
+
+export type MissingValueStrategy = 'drop' | 'zero' | 'linear_interpolate';
+
+export function cleanNumericSeries(
+  values: Array<number | null | undefined>,
+  strategy: MissingValueStrategy = 'drop'
+): { cleaned: number[]; missingCount: number } {
+  const missingCount = values.filter((v) => v === null || v === undefined || !Number.isFinite(v)).length;
+  if (strategy === 'drop') {
+    return {
+      cleaned: values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)),
+      missingCount,
+    };
+  }
+  if (strategy === 'zero') {
+    return {
+      cleaned: values.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)),
+      missingCount,
+    };
+  }
+  const out = values.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number.NaN));
+  for (let i = 0; i < out.length; i++) {
+    if (!Number.isFinite(out[i])) {
+      let prevIdx = i - 1;
+      while (prevIdx >= 0 && !Number.isFinite(out[prevIdx])) prevIdx--;
+      let nextIdx = i + 1;
+      while (nextIdx < out.length && !Number.isFinite(out[nextIdx])) nextIdx++;
+      if (prevIdx >= 0 && nextIdx < out.length) {
+        const frac = (i - prevIdx) / (nextIdx - prevIdx);
+        out[i] = round(out[prevIdx] + frac * (out[nextIdx] - out[prevIdx]), 4);
+      } else if (prevIdx >= 0) {
+        out[i] = out[prevIdx];
+      } else if (nextIdx < out.length) {
+        out[i] = out[nextIdx];
+      } else {
+        out[i] = 0;
+      }
+    }
+  }
+  return { cleaned: out, missingCount };
+}

@@ -25,3 +25,12 @@ test('parseCsvWithDiagnostics reports malformed row line numbers cleanly', () =>
   assert.equal(res.skippedRows.length, 1);
   assert.equal(res.skippedRows[0].lineNumber, 4);
 });
+
+import { cleanNumericSeries } from '../climateModels.ts';
+
+test('cleanNumericSeries supports drop, zero-fill, and linear interpolation', () => {
+  const raw = [1.0, null, 3.0, Number.NaN, 5.0];
+  assert.deepEqual(cleanNumericSeries(raw, 'drop'), { cleaned: [1.0, 3.0, 5.0], missingCount: 2 });
+  assert.deepEqual(cleanNumericSeries(raw, 'zero'), { cleaned: [1.0, 0, 3.0, 0, 5.0], missingCount: 2 });
+  assert.deepEqual(cleanNumericSeries(raw, 'linear_interpolate'), { cleaned: [1.0, 2.0, 3.0, 4.0, 5.0], missingCount: 2 });
+});
