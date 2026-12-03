@@ -545,3 +545,21 @@ export function migrateProjectSchema(raw: Partial<ClimateProject>): ClimateProje
     notes: { ...fallback.notes, ...(raw.notes || {}) },
   };
 }
+
+export function buildDatasetImportPreview(csvText: string, maxRows = 5): {
+  headers: string[];
+  mapping: DatasetColumnMapping;
+  previewRows: Record<string, string | number>[];
+  skippedRowCount: number;
+  totalRows: number;
+} {
+  const parsed = parseCsvWithDiagnostics(csvText);
+  const mapping = inferDatasetColumnMapping(parsed.headers, parsed.rows);
+  return {
+    headers: parsed.headers,
+    mapping,
+    previewRows: parsed.rows.slice(0, Math.max(1, maxRows)),
+    skippedRowCount: parsed.skippedRows.length,
+    totalRows: parsed.rows.length,
+  };
+}
