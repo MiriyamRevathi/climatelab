@@ -220,6 +220,9 @@ export function ReportsStudioModule({
           <h3 className="text-sm font-semibold text-[#1B4332] dark:text-[#34D399]">
             2. Coupled Climate Scenario Outcomes
           </h3>
+          <p className="text-[11px] font-mono text-[#5B6862] dark:text-[#96A69F]">
+            Table 1. Multi-scenario 2100 forcing, concentration, warming, and sea-level summary.
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
@@ -258,6 +261,9 @@ export function ReportsStudioModule({
           <h3 className="text-sm font-semibold text-[#1B4332] dark:text-[#34D399]">
             3. Laboratory Module Snapshot
           </h3>
+          <p className="text-[11px] font-mono text-[#5B6862] dark:text-[#96A69F]">
+            Table 2. Cross-laboratory snapshot metrics for the active project configuration.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="p-3.5 rounded-lg bg-[#FAF9FC] dark:bg-[#131916] border border-[#E5DFF1] dark:border-[#26312C]">
               <div className="font-semibold text-[#1C2320] dark:text-[#ECF2EE]">Radiative Forcing & EBM</div>
