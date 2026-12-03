@@ -372,3 +372,12 @@ export function UncertaintyIntervalBadge({
     </div>
   );
 }
+
+export function buildAccessibleChartSummary(
+  title: string,
+  pointCount: number,
+  xAxisLabel: string,
+  yAxisUnit: string
+): string {
+  return `${title}: chart containing ${pointCount} data points across ${xAxisLabel} measured in ${yAxisUnit}.`;
+}

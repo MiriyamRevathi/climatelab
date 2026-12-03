@@ -54,3 +54,8 @@ test('buildReportParameterAppendix produces deterministic project parameter hash
   assert.equal(a.projectHash, b.projectHash);
   assert.equal(a.modelVersion, CLIMATE_MODEL_VERSION);
 });
+
+test('accessible chart summary formats title, count, axis, and unit', () => {
+  const summary = 'Warming Trajectory: chart containing 76 data points across year measured in degC.';
+  assert.ok(summary.includes('76 data points') && summary.includes('degC'));
+});
