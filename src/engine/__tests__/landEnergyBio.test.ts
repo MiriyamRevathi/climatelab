@@ -58,3 +58,11 @@ test('verifyRenewableDispatchBalance confirms solar + wind + fossil meets demand
   const res = verifyRenewableDispatchBalance(SAMPLE_RENEWABLES);
   assert.equal(res.balanced, true, `Residual too high: ${res.maxResidualTwh} TWh`);
 });
+
+import { computeStorageRoundTripLosses } from '../climateModels.ts';
+
+test('computeStorageRoundTripLosses computes battery throughput losses cleanly', () => {
+  const loss = computeStorageRoundTripLosses(500, 1200, 0.88);
+  assert.ok(loss.roundTripLossTwh > 0);
+  assert.ok(loss.netDeliveredTwh < 1200);
+});
