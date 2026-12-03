@@ -28,3 +28,13 @@ test('validateForestCohortBalance maintains non-negative area and carbon stock',
   assert.equal(check.nonNegativeArea, true);
   assert.equal(check.nonNegativeCarbon, true);
 });
+
+import { compareDeforestationScenarios } from '../climateModels.ts';
+
+test('compareDeforestationScenarios quantifies avoided CO2 from reforestation', () => {
+  const highClear = { ...SAMPLE_FOREST, annualClearingMha: 6, annualReforestationMha: 1 };
+  const restore = { ...SAMPLE_FOREST, annualClearingMha: 1, annualReforestationMha: 5 };
+  const diff = compareDeforestationScenarios(highClear, restore);
+  assert.ok(diff.areaDifferenceMha > 0);
+  assert.ok(diff.avoidedEmissionsGtCO2 > 0);
+});

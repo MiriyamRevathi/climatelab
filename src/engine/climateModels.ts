@@ -2666,3 +2666,18 @@ export function validateForestCohortBalance(params: DeforestationParams): {
     finalForestAreaMha: last.forestAreaMha,
   };
 }
+
+export function compareDeforestationScenarios(
+  baseline: DeforestationParams,
+  alternative: DeforestationParams
+): {
+  areaDifferenceMha: number;
+  avoidedEmissionsGtCO2: number;
+} {
+  const baseRun = runDeforestationSimulation(baseline);
+  const altRun = runDeforestationSimulation(alternative);
+  return {
+    areaDifferenceMha: round(altRun.netAreaChangeMha - baseRun.netAreaChangeMha, 2),
+    avoidedEmissionsGtCO2: round(baseRun.netCarbonDeltaGtCO2 - altRun.netCarbonDeltaGtCO2, 2),
+  };
+}
