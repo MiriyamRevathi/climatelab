@@ -33,3 +33,19 @@ test('atomicWriteJsonFile preserves existing file and cleans .tmp on serializati
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+import { pruneBackupSnapshots } from '../../services/storageHelpers.ts';
+
+test('pruneBackupSnapshots enforces backup retention cap cleanly', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'climatelab-bak-'));
+  try {
+    for (let i = 1; i <= 5; i++) {
+      fs.writeFileSync(path.join(tmpDir, `proj__2026-01-0${i}.bak.json`), '{}', 'utf-8');
+    }
+    const removed = pruneBackupSnapshots(tmpDir, 3);
+    assert.equal(removed, 2);
+    assert.equal(fs.readdirSync(tmpDir).length, 3);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

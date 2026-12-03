@@ -19,3 +19,18 @@ export function atomicWriteJsonFile(filePath: string, data: unknown): void {
     throw err;
   }
 }
+
+export function pruneBackupSnapshots(backupsDir: string, maxKeep = 30): number {
+  if (!fs.existsSync(backupsDir)) return 0;
+  const allBackups = fs
+    .readdirSync(backupsDir)
+    .filter((f) => f.endsWith('.bak.json'))
+    .sort()
+    .reverse();
+  let removed = 0;
+  for (const old of allBackups.slice(Math.max(1, maxKeep))) {
+    fs.unlinkSync(path.join(backupsDir, old));
+    removed++;
+  }
+  return removed;
+}
