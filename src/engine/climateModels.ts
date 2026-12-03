@@ -2966,3 +2966,27 @@ export function generateRiskModelValidationReport(params: RiskAssessmentParams):
     passed: inputValid && adaptationMonotonic && warmingMonotonic,
   };
 }
+
+export function buildDashboardCrossModuleSnapshot(project: ClimateProject): {
+  activeScenarioName: string;
+  temp2100C: number;
+  co22100Ppm: number;
+  seaLevel2100M: number;
+  cleanGridSharePct: number;
+  residualRiskIndex: number;
+} {
+  const active =
+    project.scenarios.find((s) => s.id === project.activeScenarioId) || project.scenarios[0];
+  const scn = runIntegratedScenario(active);
+  const ocean = runOceanSeaLevelSimulation(project.ocean);
+  const ren = runRenewableSimulation(project.renewables);
+  const risk = runClimateRiskAssessment(project.risk);
+  return {
+    activeScenarioName: active.name,
+    temp2100C: scn.temp2100C,
+    co22100Ppm: scn.co22100Ppm,
+    seaLevel2100M: ocean.total2100M,
+    cleanGridSharePct: ren.finalRenewableSharePct,
+    residualRiskIndex: risk.compositeMitigated,
+  };
+}
