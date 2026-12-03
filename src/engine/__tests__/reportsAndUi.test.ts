@@ -9,3 +9,10 @@ test('chart axis unit formatter attaches explicit unit parentheses', () => {
   assert.equal(formatAxisHelper('Temperature Anomaly', 'degC'), 'Temperature Anomaly (degC)');
   assert.equal(formatAxisHelper('Year', ''), 'Year');
 });
+
+import { buildUncertaintyInterval } from '../climateModels.ts';
+
+test('uncertainty interval badge values satisfy low <= central <= high', () => {
+  const interval = buildUncertaintyInterval(2.5, 1.9, 3.3, 'degC', 'ecs_bound');
+  assert.ok(interval.low <= interval.central && interval.central <= interval.high);
+});
