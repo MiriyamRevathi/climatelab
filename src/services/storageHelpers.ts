@@ -34,3 +34,28 @@ export function pruneBackupSnapshots(backupsDir: string, maxKeep = 30): number {
   }
   return removed;
 }
+
+export function auditLocalProjectsDirectory(projectsDir: string): {
+  healthyFiles: string[];
+  corruptedFiles: string[];
+} {
+  if (!fs.existsSync(projectsDir)) {
+    return { healthyFiles: [], corruptedFiles: [] };
+  }
+  const files = fs.readdirSync(projectsDir).filter((f) => f.endsWith('.json'));
+  const healthyFiles: string[] = [];
+  const corruptedFiles: string[] = [];
+  for (const file of files) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(projectsDir, file), 'utf-8'));
+      if (parsed && typeof parsed === 'object' && typeof parsed.id === 'string' && typeof parsed.name === 'string') {
+        healthyFiles.push(file);
+      } else {
+        corruptedFiles.push(file);
+      }
+    } catch {
+      corruptedFiles.push(file);
+    }
+  }
+  return { healthyFiles, corruptedFiles };
+}

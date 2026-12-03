@@ -105,3 +105,18 @@ test('validateAndMigrateProjectJson rejects malformed JSON and migrates valid pa
   assert.equal(ok.valid, true);
   assert.equal(ok.project?.id, 'pkg-1');
 });
+
+import { auditLocalProjectsDirectory } from '../../services/storageHelpers.ts';
+
+test('auditLocalProjectsDirectory separates healthy and malformed JSON files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'climatelab-audit-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'good.json'), JSON.stringify({ id: 'g1', name: 'Good' }), 'utf-8');
+    fs.writeFileSync(path.join(tmpDir, 'broken.json'), '{not valid json', 'utf-8');
+    const audit = auditLocalProjectsDirectory(tmpDir);
+    assert.deepEqual(audit.healthyFiles, ['good.json']);
+    assert.deepEqual(audit.corruptedFiles, ['broken.json']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
