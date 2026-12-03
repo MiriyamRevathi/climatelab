@@ -2697,3 +2697,24 @@ export function verifyRenewableDispatchBalance(params: RenewableParams): {
     maxResidualTwh: round(maxResidualTwh, 3),
   };
 }
+
+export function computeStorageRoundTripLosses(
+  batteryStorageGwh: number,
+  usableCleanTwh: number,
+  roundTripEfficiency = 0.88
+): {
+  cycledTwhEstimate: number;
+  roundTripLossTwh: number;
+  netDeliveredTwh: number;
+} {
+  if (!Number.isFinite(roundTripEfficiency) || roundTripEfficiency <= 0 || roundTripEfficiency > 1) {
+    throw new Error(`roundTripEfficiency must lie in (0, 1] (received ${roundTripEfficiency}).`);
+  }
+  const annualStorageThroughputTwh = Math.min(usableCleanTwh * 0.35, (batteryStorageGwh * 365) / 1000);
+  const roundTripLossTwh = annualStorageThroughputTwh * (1 - roundTripEfficiency);
+  return {
+    cycledTwhEstimate: round(annualStorageThroughputTwh, 2),
+    roundTripLossTwh: round(roundTripLossTwh, 2),
+    netDeliveredTwh: round(Math.max(0, usableCleanTwh - roundTripLossTwh), 2),
+  };
+}
