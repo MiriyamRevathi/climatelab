@@ -2473,3 +2473,41 @@ export const HOUSEHOLD_EMISSION_FACTORS = {
   shortFlightKg: { value: 255, unit: 'kgCO2 / flight', source: 'Short-haul educational factor' },
   longFlightKg: { value: 1120, unit: 'kgCO2 / flight', source: 'Long-haul educational factor' },
 } as const;
+
+export interface CarbonFactorOverrides {
+  gasolineKgPerKm?: number;
+  naturalGasKgPerTherm?: number;
+  evKwhPerKm?: number;
+}
+
+export function calculateCarbonFootprintWithOverrides(
+  state: CarbonCalculatorState,
+  overrides: CarbonFactorOverrides = {}
+): CarbonFootprintReport {
+  const base = calculateCarbonFootprint(state);
+  const gasFactor = overrides.naturalGasKgPerTherm ?? HOUSEHOLD_EMISSION_FACTORS.naturalGasKgPerTherm.value;
+  const carFactor = overrides.gasolineKgPerKm ?? HOUSEHOLD_EMISSION_FACTORS.gasolineCarKgPerKm.value;
+  const evEff = overrides.evKwhPerKm ?? HOUSEHOLD_EMISSION_FACTORS.evKwhPerKm.value;
+
+  const gasDeltaKg =
+    state.naturalGasThermsPerMonth *
+    12 *
+    (gasFactor - HOUSEHOLD_EMISSION_FACTORS.naturalGasKgPerTherm.value) *
+    (state.heatPumpConversion ? 0.35 : 1);
+  let transportDeltaKg = 0;
+  if (state.vehicleType === 'gasoline') {
+    transportDeltaKg = state.carKmPerYear * (carFactor - HOUSEHOLD_EMISSION_FACTORS.gasolineCarKgPerKm.value);
+  } else if (state.vehicleType === 'ev') {
+    transportDeltaKg =
+      state.carKmPerYear * (evEff - HOUSEHOLD_EMISSION_FACTORS.evKwhPerKm.value) * state.gridIntensityKgPerKwh;
+  }
+  const adjustedGrossTons = round(Math.max(0, base.grossTotalTons + (gasDeltaKg + transportDeltaKg) / 1000), 2);
+  const adjustedNetTons = round(Math.max(0, adjustedGrossTons - base.renewableOffsetTons), 2);
+  return {
+    ...base,
+    householdKg: round(Math.max(0, base.householdKg + gasDeltaKg), 1),
+    transportKg: round(Math.max(0, base.transportKg + transportDeltaKg), 1),
+    grossTotalTons: adjustedGrossTons,
+    netTotalTons: adjustedNetTons,
+  };
+}
