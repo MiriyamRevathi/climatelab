@@ -62,3 +62,11 @@ test('computeOceanHeatUptakeDiagnostics reports positive net ocean heat uptake u
   assert.ok(diag.netUptakeZJ > 0);
   assert.ok(diag.finalOhcZJ > diag.initialOhcZJ);
 });
+
+import { decomposeSeaLevelContributions2100 } from '../climateModels.ts';
+
+test('decomposeSeaLevelContributions2100 shares sum to ~100%', () => {
+  const shares = decomposeSeaLevelContributions2100(SAMPLE_OCEAN);
+  const sum = shares.thermostericPct + shares.glaciersPct + shares.greenlandPct + shares.antarcticaPct;
+  assert.ok(Math.abs(sum - 100) <= 0.5);
+});

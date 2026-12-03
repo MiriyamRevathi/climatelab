@@ -2547,3 +2547,22 @@ export function computeOceanHeatUptakeDiagnostics(params: OceanParams): {
     meanAnnualUptakeZJYr: round(netUptakeZJ / Math.max(1, sim.series.length - 1), 2),
   };
 }
+
+export function decomposeSeaLevelContributions2100(params: OceanParams): {
+  total2100M: number;
+  thermostericPct: number;
+  glaciersPct: number;
+  greenlandPct: number;
+  antarcticaPct: number;
+} {
+  const sim = runOceanSeaLevelSimulation(params);
+  const last = sim.series[sim.series.length - 1];
+  const denom = Math.max(1e-6, last.totalRiseM);
+  return {
+    total2100M: last.totalRiseM,
+    thermostericPct: round((last.thermostericM / denom) * 100, 1),
+    glaciersPct: round((last.glaciersM / denom) * 100, 1),
+    greenlandPct: round((last.greenlandM / denom) * 100, 1),
+    antarcticaPct: round((last.antarcticaM / denom) * 100, 1),
+  };
+}
