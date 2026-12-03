@@ -1919,3 +1919,46 @@ export function round(val: number, decimals = 2): number {
 export function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
 }
+
+export interface TwoBoxConservationReport {
+  conserved: boolean;
+  actualOhcDeltaZJ: number;
+  expectedFluxIntegralZJ: number;
+  discrepancyZJ: number;
+  surfaceAboveDeep: boolean;
+}
+
+export function checkTwoBoxEnergyConservation(
+  series: TwoBoxStep[],
+  ecsCelsius: number
+): TwoBoxConservationReport {
+  if (series.length < 2) {
+    return {
+      conserved: true,
+      actualOhcDeltaZJ: 0,
+      expectedFluxIntegralZJ: 0,
+      discrepancyZJ: 0,
+      surfaceAboveDeep: true,
+    };
+  }
+  const lambda = PHYSICAL_CONSTANTS.FORCING_2X_CO2_WM2 / Math.max(1.0, ecsCelsius);
+  let integralWm2Yr = 0;
+  for (let i = 0; i < series.length - 1; i++) {
+    const avgTs = 0.5 * (series[i].surfaceTempC + series[i + 1].surfaceTempC);
+    integralWm2Yr += series[i].forcingWm2 - lambda * avgTs;
+  }
+  const expectedFluxIntegralZJ = round(integralWm2Yr * PHYSICAL_CONSTANTS.W_YR_M2_TO_ZJ, 1);
+  const actualOhcDeltaZJ = round(
+    series[series.length - 1].oceanHeatZJ - series[0].oceanHeatZJ,
+    1
+  );
+  const discrepancyZJ = round(Math.abs(actualOhcDeltaZJ - expectedFluxIntegralZJ), 2);
+  const surfaceAboveDeep = series.every((pt) => pt.surfaceTempC >= pt.deepOceanTempC);
+  return {
+    conserved: discrepancyZJ <= 10.0 && surfaceAboveDeep,
+    actualOhcDeltaZJ,
+    expectedFluxIntegralZJ,
+    discrepancyZJ,
+    surfaceAboveDeep,
+  };
+}
