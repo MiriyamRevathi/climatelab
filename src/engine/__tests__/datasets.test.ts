@@ -83,3 +83,12 @@ test('computeExponentialMovingAverage smooths step changes within bounds', () =>
   assert.ok(ema[2] > 0 && ema[2] < 10);
   assert.ok(ema[3] > ema[2] && ema[3] <= 10);
 });
+
+import { buildPeriodComparisonSummary } from '../../data/educationalDatasets.ts';
+
+test('buildPeriodComparisonSummary computes period shift across splitYear', () => {
+  const summary = buildPeriodComparisonSummary([1950, 1960, 1980, 1990], [0.1, 0.2, 0.6, 0.8], 1975, 'tempAnomalyC');
+  assert.equal(summary.periodACount, 2);
+  assert.equal(summary.periodBCount, 2);
+  assert.equal(summary.meanShift, 0.55);
+});
