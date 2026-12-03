@@ -2777,3 +2777,17 @@ export function buildBiodiversityExportRows(params: BiodiversityParams): Array<{
     oceanPhDrop: params.oceanPhDrop,
   }));
 }
+
+export function validateRiskAssessmentInputs(params: RiskAssessmentParams): InputValidationResult {
+  const checks: Array<[string, number, ParameterBoundSpec]> = [
+    ['warmingC', params.warmingC, { field: 'warmingC', unit: 'delta_degC', hardMin: 0, hardMax: 8 }],
+    ['seaLevelRiseM', params.seaLevelRiseM, { field: 'seaLevelRiseM', unit: 'm', hardMin: 0, hardMax: 5 }],
+    ['precipitationShiftPct', params.precipitationShiftPct, { field: 'precipitationShiftPct', unit: '%', hardMin: -80, hardMax: 80 }],
+    ['urbanDensityIndex', params.urbanDensityIndex, { field: 'urbanDensityIndex', unit: 'dimensionless', hardMin: 0.2, hardMax: 1.0 }],
+    ['adaptationInvestmentPct', params.adaptationInvestmentPct, { field: 'adaptationInvestmentPct', unit: '%', hardMin: 0, hardMax: 100 }],
+  ];
+  const diagnostics = checks
+    .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
+    .filter((d): d is ScientificDiagnostic => d !== null);
+  return summarizeValidation(diagnostics);
+}
