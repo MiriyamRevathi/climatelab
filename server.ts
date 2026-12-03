@@ -11,6 +11,7 @@ import {
   parseCsvText,
   rowsToCsv,
 } from './src/data/educationalDatasets.ts';
+import { atomicWriteJsonFile } from './src/services/storageHelpers.ts';
 import type { ClimateProject } from './src/types/climate.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -99,9 +100,7 @@ function ensureStorageBootstrap(): void {
 }
 
 function atomicWriteJson(filePath: string, data: unknown): void {
-  const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, filePath);
+  atomicWriteJsonFile(filePath, data);
 }
 
 function createBackup(projectId: string): void {
