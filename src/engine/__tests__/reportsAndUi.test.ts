@@ -22,3 +22,14 @@ import { CLIMATE_MODEL_VERSION } from '../climateModels.ts';
 test('chart provenance tags include explicit ClimateLab model version', () => {
   assert.ok(CLIMATE_MODEL_VERSION.length > 0);
 });
+
+import { createDefaultProject } from '../../data/educationalDatasets.ts';
+import { buildDashboardCrossModuleSnapshot } from '../climateModels.ts';
+
+test('buildDashboardCrossModuleSnapshot aggregates metrics across all core labs', () => {
+  const snap = buildDashboardCrossModuleSnapshot(createDefaultProject());
+  assert.ok(snap.temp2100C > 1.0);
+  assert.ok(snap.co22100Ppm > 280);
+  assert.ok(snap.cleanGridSharePct > 0);
+  assert.ok(snap.residualRiskIndex > 0);
+});
