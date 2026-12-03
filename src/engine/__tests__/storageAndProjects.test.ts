@@ -58,3 +58,13 @@ test('computeProjectChangedSections detects modified modules accurately', () => 
   const b = { ...a, greenhouse: { ...a.greenhouse, co2Ppm: 620 } };
   assert.deepEqual(computeProjectChangedSections(a, b), ['greenhouse']);
 });
+
+import { buildDatasetImportPreview } from '../../data/educationalDatasets.ts';
+
+test('buildDatasetImportPreview summarizes column mapping and preview rows', () => {
+  const csv = 'year,temp\n2020,1.1\n2021,1.2\n2022,1.3\n';
+  const preview = buildDatasetImportPreview(csv, 2);
+  assert.equal(preview.mapping.timeColumn, 'year');
+  assert.equal(preview.previewRows.length, 2);
+  assert.equal(preview.totalRows, 3);
+});
