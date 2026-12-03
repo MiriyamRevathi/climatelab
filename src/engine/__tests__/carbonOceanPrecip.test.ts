@@ -43,3 +43,22 @@ test('computeCarbonFootprintUncertainty brackets net emissions symmetrically', (
   assert.ok(band.low < band.central && band.central < band.high);
   assert.equal(band.unit, 'tCO2e yr^-1');
 });
+
+import { computeOceanHeatUptakeDiagnostics } from '../climateModels.ts';
+import type { OceanParams } from '../../types/climate.ts';
+
+const SAMPLE_OCEAN: OceanParams = {
+  warming2100C: 2.6,
+  ecsCelsius: 3.0,
+  greenlandSensitivity: 1.1,
+  antarcticInstability: 1.2,
+  glacierMeltFactor: 1.0,
+  stormSurgeMeters: 1.2,
+  coastalElevationMeters: 2.0,
+};
+
+test('computeOceanHeatUptakeDiagnostics reports positive net ocean heat uptake under warming', () => {
+  const diag = computeOceanHeatUptakeDiagnostics(SAMPLE_OCEAN);
+  assert.ok(diag.netUptakeZJ > 0);
+  assert.ok(diag.finalOhcZJ > diag.initialOhcZJ);
+});
