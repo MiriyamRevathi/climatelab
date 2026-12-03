@@ -3028,3 +3028,22 @@ export function validatePrintableReportReadiness(project: ClimateProject): {
   if (project.scenarios.length === 0) missingFields.push('scenarios');
   return { ready: missingFields.length === 0, missingFields };
 }
+
+export function validateReportExportBundle(project: ClimateProject): {
+  validJson: boolean;
+  scenarioRowsValid: boolean;
+  appendixHash: string;
+} {
+  const serialized = JSON.stringify(project);
+  const parsed = JSON.parse(serialized) as ClimateProject;
+  const appendix = buildReportParameterAppendix(parsed);
+  const scenarioRowsValid = parsed.scenarios.every((sc) => {
+    const out = runIntegratedScenario(sc);
+    return Number.isFinite(out.temp2100C) && Number.isFinite(out.co22100Ppm);
+  });
+  return {
+    validJson: serialized.length > 0 && parsed.id === project.id,
+    scenarioRowsValid,
+    appendixHash: appendix.projectHash,
+  };
+}

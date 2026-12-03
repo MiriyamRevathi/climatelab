@@ -70,3 +70,12 @@ test('validatePrintableReportReadiness verifies default project report sections 
     false
   );
 });
+
+import { validateReportExportBundle } from '../climateModels.ts';
+
+test('validateReportExportBundle verifies round-trip JSON and finite scenario summary outputs', () => {
+  const res = validateReportExportBundle(createDefaultProject());
+  assert.equal(res.validJson, true);
+  assert.equal(res.scenarioRowsValid, true);
+  assert.equal(res.appendixHash.length, 8);
+});
