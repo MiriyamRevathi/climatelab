@@ -495,3 +495,28 @@ export function buildPeriodComparisonSummary(
     meanShift: round3(meanB - meanA),
   };
 }
+
+export interface DatasetCitationMetadata {
+  datasetId: string;
+  title: string;
+  sourceType: 'synthetic_educational' | 'user_imported';
+  suggestedCitation: string;
+  licenseOrScope: string;
+}
+
+export const DEFAULT_DATASET_CITATIONS: Record<string, DatasetCitationMetadata> = {
+  global_temperature_synthetic: {
+    datasetId: 'global_temperature_synthetic',
+    title: 'ClimateLab Synthetic Global & Latitudinal Temperature Baseline (1880-2025)',
+    sourceType: 'synthetic_educational',
+    suggestedCitation: 'ClimateLab Studio (2026). Synthetic Educational Global Temperature Dataset (v1.1.0-edu).',
+    licenseOrScope: 'Educational synthetic benchmark; not for observational attribution.',
+  },
+  historical_climate_proxy_synthetic: {
+    datasetId: 'historical_climate_proxy_synthetic',
+    title: 'ClimateLab Synthetic Historical Multi-Variable Proxy Series (1850-2025)',
+    sourceType: 'synthetic_educational',
+    suggestedCitation: 'ClimateLab Studio (2026). Synthetic Educational Historical Proxy Dataset (v1.1.0-edu).',
+    licenseOrScope: 'Educational synthetic benchmark; not for observational attribution.',
+  },
+};
