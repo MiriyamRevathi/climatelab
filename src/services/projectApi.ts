@@ -194,3 +194,25 @@ export async function uploadDatasetCsv(
   }
   return res.json();
 }
+
+export function computeProjectChangedSections(
+  previous: ClimateProject,
+  current: ClimateProject
+): string[] {
+  const sections: Array<keyof ClimateProject> = [
+    'name',
+    'description',
+    'activeScenarioId',
+    'scenarios',
+    'greenhouse',
+    'carbon',
+    'ocean',
+    'precipitation',
+    'deforestation',
+    'renewables',
+    'biodiversity',
+    'risk',
+    'notes',
+  ];
+  return sections.filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(current[key]));
+}
