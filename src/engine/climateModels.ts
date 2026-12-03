@@ -2073,3 +2073,33 @@ export function checkScenarioTimestepStability(scenario: ScenarioParameters): {
     allFinite,
   };
 }
+
+export interface ConfidenceIntervalEstimate {
+  estimate: number;
+  marginOfError: number;
+  low: number;
+  high: number;
+  n: number;
+}
+
+export function computeMeanConfidenceInterval95(values: number[]): ConfidenceIntervalEstimate {
+  const n = values.length;
+  if (n === 0) {
+    return { estimate: 0, marginOfError: 0, low: 0, high: 0, n: 0 };
+  }
+  const mean = values.reduce((a, b) => a + b, 0) / n;
+  if (n === 1) {
+    return { estimate: round(mean, 4), marginOfError: 0, low: round(mean, 4), high: round(mean, 4), n: 1 };
+  }
+  const sampleVar = values.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (n - 1);
+  const se = Math.sqrt(sampleVar / n);
+  const tCrit = n >= 30 ? 1.96 : 2.2;
+  const moe = tCrit * se;
+  return {
+    estimate: round(mean, 4),
+    marginOfError: round(moe, 4),
+    low: round(mean - moe, 4),
+    high: round(mean + moe, 4),
+    n,
+  };
+}
