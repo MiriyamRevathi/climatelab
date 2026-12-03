@@ -2000,3 +2000,43 @@ export function runClimateSensitivityEnvelope(
     runs.length >= 2 ? round(runs[runs.length - 1].finalSurfaceTempC - runs[0].finalSurfaceTempC, 3) : 0;
   return { runs, monotonicWithEcs, spreadC };
 }
+
+export const BERN_CARBON_POOL_FRACTIONS = [0.2173, 0.224, 0.2824, 0.2763] as const;
+
+export function verifyBernCarbonMassBalance(scenario: ScenarioParameters): {
+  fractionSum: number;
+  fractionsValid: boolean;
+  netAtmosphericGainPpm: number;
+  cumulativeEmittedPpm: number;
+  airborneFraction: number;
+  massConserved: boolean;
+} {
+  const fractionSum = round(
+    BERN_CARBON_POOL_FRACTIONS.reduce((acc, v) => acc + v, 0),
+    6
+  );
+  const fractionsValid = Math.abs(fractionSum - 1.0) <= 1e-6;
+  const result = runIntegratedScenario(scenario);
+  const startCo2 = result.timeline[0].co2Ppm;
+  const endCo2 = result.timeline[result.timeline.length - 1].co2Ppm;
+  const netAtmosphericGainPpm = round(endCo2 - startCo2, 2);
+  const cumulativeEmittedPpm = round(
+    result.cumulativeEmissionsGtCO2 / PHYSICAL_CONSTANTS.GTCO2_PER_PPM,
+    2
+  );
+  const airborneFraction =
+    cumulativeEmittedPpm > 1e-6 ? round(netAtmosphericGainPpm / cumulativeEmittedPpm, 4) : 0;
+  const massConserved =
+    fractionsValid &&
+    result.timeline.every((pt) => pt.co2Ppm >= PHYSICAL_CONSTANTS.CO2_PREINDUSTRIAL_PPM) &&
+    netAtmosphericGainPpm <= cumulativeEmittedPpm + 1.0;
+
+  return {
+    fractionSum,
+    fractionsValid,
+    netAtmosphericGainPpm,
+    cumulativeEmittedPpm,
+    airborneFraction,
+    massConserved,
+  };
+}
