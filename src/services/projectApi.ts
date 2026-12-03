@@ -216,3 +216,18 @@ export function computeProjectChangedSections(
   ];
   return sections.filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(current[key]));
 }
+
+export function filterDatasetsByQuery(
+  datasets: DatasetMetadata[],
+  query: string
+): DatasetMetadata[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return datasets;
+  return datasets.filter(
+    (d) =>
+      d.name.toLowerCase().includes(q) ||
+      d.title.toLowerCase().includes(q) ||
+      d.sourceLabel.toLowerCase().includes(q) ||
+      d.columns.some((c) => c.toLowerCase().includes(q))
+  );
+}
