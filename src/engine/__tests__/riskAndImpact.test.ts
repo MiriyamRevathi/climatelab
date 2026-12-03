@@ -35,3 +35,11 @@ test('evaluateCompoundHazardAmplification detects concurrent hot-dry stress', ()
   assert.equal(highHeatDrought.compoundHotDryActive, true);
   assert.ok(highHeatDrought.compoundMultiplier > 1);
 });
+
+import { computeAdaptationBenefitSummary } from '../climateModels.ts';
+
+test('computeAdaptationBenefitSummary quantifies avoided risk and respects 45% cap', () => {
+  const fullAdapt = computeAdaptationBenefitSummary({ ...SAMPLE_RISK, adaptationInvestmentPct: 100 });
+  assert.ok(fullAdapt.riskPointsAvoided > 0);
+  assert.ok(fullAdapt.relativeReductionPct <= 46);
+});
