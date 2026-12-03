@@ -120,3 +120,29 @@ test('auditLocalProjectsDirectory separates healthy and malformed JSON files', (
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('offline file persistence: atomic write, backup creation, and corruption restore round-trip', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'climatelab-offline-'));
+  try {
+    const projFile = path.join(tmpRoot, 'proj-1.json');
+    const bakDir = path.join(tmpRoot, 'backups');
+    fs.mkdirSync(bakDir, { recursive: true });
+    const initial = createDefaultProject('proj-1', 'Offline Study');
+    atomicWriteJsonFile(projFile, initial);
+    const bakFile = path.join(bakDir, 'proj-1__2026-01-01.bak.json');
+    fs.copyFileSync(projFile, bakFile);
+
+    // Simulate corruption of primary project file
+    fs.writeFileSync(projFile, '{corrupted', 'utf-8');
+    assert.equal(auditLocalProjectsDirectory(tmpRoot).corruptedFiles.length, 1);
+
+    // Restore from backup snapshot atomically
+    const restoredRaw = fs.readFileSync(bakFile, 'utf-8');
+    const check = validateAndMigrateProjectJson(restoredRaw);
+    assert.equal(check.valid, true);
+    atomicWriteJsonFile(projFile, check.project);
+    assert.deepEqual(auditLocalProjectsDirectory(tmpRoot).corruptedFiles, []);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
