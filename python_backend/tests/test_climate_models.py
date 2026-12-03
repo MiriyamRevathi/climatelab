@@ -23,6 +23,36 @@ def test_doubled_co2_radiative_forcing():
     assert math.isclose(res["equilibrium_warming_c"], 3.0, abs_tol=0.05)
 
 
+def test_preindustrial_and_4x_co2_radiative_forcing():
+    zero = calculate_radiative_forcing(
+        co2_ppm=280.0, ch4_ppb=722.0, n2o_ppb=270.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    assert zero["total_wm2"] == 0.0
+    assert zero["equilibrium_warming_c"] == 0.0
+
+    quad = calculate_radiative_forcing(
+        co2_ppm=1120.0, ch4_ppb=722.0, n2o_ppb=270.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    doubled = calculate_radiative_forcing(
+        co2_ppm=560.0, ch4_ppb=722.0, n2o_ppb=270.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    assert math.isclose(quad["co2_wm2"], 2.0 * doubled["co2_wm2"], abs_tol=1e-3)
+
+
+def test_albedo_and_methane_forcing_signs():
+    bright = calculate_radiative_forcing(
+        co2_ppm=420.0, ch4_ppb=1900.0, n2o_ppb=336.0, aerosol_wm2=0.0, albedo_delta=0.01, ecs_celsius=3.0
+    )
+    assert bright["albedo_wm2"] < 0.0
+    high_ch4 = calculate_radiative_forcing(
+        co2_ppm=420.0, ch4_ppb=2600.0, n2o_ppb=336.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    low_ch4 = calculate_radiative_forcing(
+        co2_ppm=420.0, ch4_ppb=1200.0, n2o_ppb=336.0, aerosol_wm2=0.0, albedo_delta=0.0, ecs_celsius=3.0
+    )
+    assert high_ch4["ch4_wm2"] > low_ch4["ch4_wm2"]
+
+
 def test_two_box_ebm_monotonic_warming():
     series = run_two_box_ebm(target_forcing_wm2=5.5, ecs_celsius=3.0, horizon_years=50)
     assert len(series) == 51

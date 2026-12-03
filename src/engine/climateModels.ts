@@ -1886,7 +1886,8 @@ export function detectAnomalies(
 
 export function round(val: number, decimals = 2): number {
   const f = Math.pow(10, decimals);
-  return Math.round(val * f) / f;
+  const rounded = Math.round(val * f) / f;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 export function clamp(val: number, min: number, max: number): number {
