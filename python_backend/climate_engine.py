@@ -199,3 +199,35 @@ def run_climate_sensitivity_envelope(
     )
     spread = round(finals[-1]["final_surface_temp_c"] - finals[0]["final_surface_temp_c"], 3) if len(finals) >= 2 else 0.0
     return {"runs": finals, "monotonic_with_ecs": monotonic, "spread_c": spread}
+
+
+BERN_POOL_FRACTIONS = (0.2173, 0.224, 0.2824, 0.2763)
+BERN_POOL_TAUS = (394.4, 36.54, 4.304)
+
+
+def verify_bern_carbon_mass_balance(
+    annual_emissions_gtco2: float = 38.0,
+    years: int = 50,
+) -> Dict[str, float | bool]:
+    """Simulate Bern 4-pool airborne retention and check mass conservation."""
+    fraction_sum = sum(BERN_POOL_FRACTIONS)
+    pool0 = 144.0 * 0.48
+    pool1 = 144.0 * 0.28
+    pool2 = 144.0 * 0.17
+    pool3 = 144.0 * 0.07
+    start_co2 = CO2_PREINDUSTRIAL_PPM + pool0 + pool1 + pool2 + pool3
+    emitted_ppm_total = 0.0
+    for _ in range(years):
+        emitted_ppm = annual_emissions_gtco2 / GTCO2_PER_PPM
+        emitted_ppm_total += emitted_ppm
+        pool0 += BERN_POOL_FRACTIONS[0] * emitted_ppm
+        pool1 = pool1 * math.exp(-1.0 / BERN_POOL_TAUS[0]) + BERN_POOL_FRACTIONS[1] * emitted_ppm
+        pool2 = pool2 * math.exp(-1.0 / BERN_POOL_TAUS[1]) + BERN_POOL_FRACTIONS[2] * emitted_ppm
+        pool3 = pool3 * math.exp(-1.0 / BERN_POOL_TAUS[2]) + BERN_POOL_FRACTIONS[3] * emitted_ppm
+    end_co2 = CO2_PREINDUSTRIAL_PPM + pool0 + pool1 + pool2 + pool3
+    gain_ppm = end_co2 - start_co2
+    return {
+        "fractions_valid": abs(fraction_sum - 1.0) <= 1e-6,
+        "mass_conserved": gain_ppm <= emitted_ppm_total + 1e-6 and end_co2 >= CO2_PREINDUSTRIAL_PPM,
+        "airborne_fraction": round(gain_ppm / emitted_ppm_total, 4) if emitted_ppm_total > 0 else 0.0,
+    }

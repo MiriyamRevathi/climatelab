@@ -14,6 +14,7 @@ from climate_engine import (
     check_two_box_energy_balance,
     run_climate_sensitivity_envelope,
     run_two_box_ebm,
+    verify_bern_carbon_mass_balance,
     validate_forcing_components,
 )
 
@@ -98,3 +99,10 @@ def test_climate_sensitivity_envelope_monotonic():
     env = run_climate_sensitivity_envelope(target_forcing_wm2=5.0, ecs_values=(1.5, 3.0, 4.5), horizon_years=75)
     assert env["monotonic_with_ecs"] is True
     assert env["spread_c"] > 0.5
+
+
+def test_bern_carbon_mass_balance():
+    res = verify_bern_carbon_mass_balance(annual_emissions_gtco2=38.0, years=50)
+    assert res["fractions_valid"] is True
+    assert res["mass_conserved"] is True
+    assert 0.0 < float(res["airborne_fraction"]) < 1.0
