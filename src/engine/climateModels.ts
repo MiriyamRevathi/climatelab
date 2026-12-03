@@ -2103,3 +2103,75 @@ export function computeMeanConfidenceInterval95(values: number[]): ConfidenceInt
     n,
   };
 }
+
+export const STANDARD_BENCHMARK_SCENARIOS: ScenarioParameters[] = [
+  {
+    id: 'bench-low-transition',
+    name: 'Benchmark Clean Transition',
+    description: 'Rapid decarbonization benchmark pathway.',
+    createdAt: '2026-01-01T00:00:00Z',
+    startYear: 2025,
+    durationYears: 75,
+    baselineEmissionsGtCO2: 37,
+    emissionsGrowthRatePct: -1.8,
+    renewableAdoptionRatePct: 90,
+    deforestationRateMhaYr: -3.0,
+    populationBillions2050: 9.1,
+    ecsCelsius: 3.0,
+    methaneReductionPct: 45,
+    albedoShift: 0,
+  },
+  {
+    id: 'bench-mid-policy',
+    name: 'Benchmark Current Policy',
+    description: 'Moderate transition benchmark pathway.',
+    createdAt: '2026-01-01T00:00:00Z',
+    startYear: 2025,
+    durationYears: 75,
+    baselineEmissionsGtCO2: 38,
+    emissionsGrowthRatePct: 0.4,
+    renewableAdoptionRatePct: 58,
+    deforestationRateMhaYr: 3.2,
+    populationBillions2050: 9.7,
+    ecsCelsius: 3.0,
+    methaneReductionPct: 12,
+    albedoShift: 0,
+  },
+  {
+    id: 'bench-high-fossil',
+    name: 'Benchmark High-Fossil',
+    description: 'High fossil-expansion stress benchmark.',
+    createdAt: '2026-01-01T00:00:00Z',
+    startYear: 2025,
+    durationYears: 75,
+    baselineEmissionsGtCO2: 41,
+    emissionsGrowthRatePct: 1.8,
+    renewableAdoptionRatePct: 32,
+    deforestationRateMhaYr: 6.5,
+    populationBillions2050: 10.2,
+    ecsCelsius: 3.0,
+    methaneReductionPct: -10,
+    albedoShift: 0,
+  },
+];
+
+export function runBenchmarkScenarioSuite(): {
+  orderedWarming: boolean;
+  orderedCo2: boolean;
+  results: Array<{ id: string; temp2100C: number; co22100Ppm: number; seaLevel2100M: number }>;
+} {
+  const results = STANDARD_BENCHMARK_SCENARIOS.map((scn) => {
+    const out = runIntegratedScenario(scn);
+    return {
+      id: scn.id,
+      temp2100C: out.temp2100C,
+      co22100Ppm: out.co22100Ppm,
+      seaLevel2100M: out.seaLevel2100M,
+    };
+  });
+  const orderedWarming =
+    results[0].temp2100C < results[1].temp2100C && results[1].temp2100C < results[2].temp2100C;
+  const orderedCo2 =
+    results[0].co22100Ppm < results[1].co22100Ppm && results[1].co22100Ppm < results[2].co22100Ppm;
+  return { orderedWarming, orderedCo2, results };
+}

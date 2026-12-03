@@ -309,3 +309,18 @@ def compute_mean_ci_95(values: List[float]) -> Dict[str, float | int]:
         "high": round(mean + moe, 4),
         "n": n,
     }
+
+
+def run_benchmark_forcing_suite() -> Dict[str, object]:
+    """Verify standard low/mid/high forcing benchmarks preserve strict temperature ordering."""
+    cases = [
+        ("low", 2.6),
+        ("mid", 4.5),
+        ("high", 8.5),
+    ]
+    outputs = []
+    for name, f_target in cases:
+        series = run_two_box_ebm(target_forcing_wm2=f_target, ecs_celsius=3.0, horizon_years=75)
+        outputs.append({"name": name, "temp_2100_c": series[-1]["surface_temp_c"]})
+    ordered = outputs[0]["temp_2100_c"] < outputs[1]["temp_2100_c"] < outputs[2]["temp_2100_c"]
+    return {"ordered": ordered, "outputs": outputs}
