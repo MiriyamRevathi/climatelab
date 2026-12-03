@@ -2462,3 +2462,14 @@ export function buildScenarioReproducibilityPayload(scenario: ScenarioParameters
     runIntegratedScenario(inp)
   );
 }
+
+export const HOUSEHOLD_EMISSION_FACTORS = {
+  naturalGasKgPerTherm: { value: 5.3, unit: 'kgCO2 / therm', source: 'EPA stationary combustion educational factor' },
+  heatPumpResidualFraction: { value: 0.35, unit: 'dimensionless', source: 'Educational electrification approximation' },
+  gasolineCarKgPerKm: { value: 0.192, unit: 'kgCO2 / km', source: 'Average passenger car benchmark' },
+  hybridCarKgPerKm: { value: 0.115, unit: 'kgCO2 / km', source: 'Hybrid passenger car benchmark' },
+  evKwhPerKm: { value: 0.16, unit: 'kWh / km', source: 'Battery EV efficiency benchmark' },
+  publicTransitKgPerKm: { value: 0.045, unit: 'kgCO2 / km', source: 'Shared transit educational factor' },
+  shortFlightKg: { value: 255, unit: 'kgCO2 / flight', source: 'Short-haul educational factor' },
+  longFlightKg: { value: 1120, unit: 'kgCO2 / flight', source: 'Long-haul educational factor' },
+} as const;
