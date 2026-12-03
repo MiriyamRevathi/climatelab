@@ -94,3 +94,12 @@ test('runCachedIntegratedScenario caches by full input hash and misses on parame
   assert.equal(third.cacheHit, false);
   assert.notEqual(third.cacheKey, first.cacheKey);
 });
+
+import { CLIMATE_MODEL_VERSION, buildScenarioReproducibilityPayload } from '../climateModels.ts';
+
+test('buildScenarioReproducibilityPayload embeds modelVersion, inputHash, and output', () => {
+  const payload = buildScenarioReproducibilityPayload(SCENARIO_PRESETS_WITH_PROVENANCE[1].parameters);
+  assert.equal(payload.environment.modelId, 'integrated_scenario');
+  assert.equal(payload.environment.modelVersion, CLIMATE_MODEL_VERSION);
+  assert.ok(payload.output.timeline.length > 0);
+});

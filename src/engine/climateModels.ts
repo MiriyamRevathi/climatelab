@@ -2456,3 +2456,9 @@ export function runCachedIntegratedScenario(
 export function clearScenarioResultCache(): void {
   SCENARIO_RESULT_CACHE.clear();
 }
+
+export function buildScenarioReproducibilityPayload(scenario: ScenarioParameters) {
+  return runWithReproducibilityEnvelope('integrated_scenario', scenario, (inp) =>
+    runIntegratedScenario(inp)
+  );
+}
