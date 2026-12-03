@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   createDefaultProject,
+  migrateProjectSchema,
   generateSyntheticGlobalTemperatureDataset,
   generateSyntheticHistoricalDataset,
   generateSyntheticWeatherStationDataset,
@@ -130,25 +131,10 @@ function validateProjectPayload(body: unknown): ClimateProject {
     throw new Error('Project name must be at least 2 characters.');
   }
   const id = sanitizeId(obj.id || `proj-${Date.now()}`);
-  const fallback = createDefaultProject(id, obj.name.trim());
+  const migrated = migrateProjectSchema({ ...obj, id, name: obj.name.trim() });
   return {
-    ...fallback,
-    ...obj,
-    id,
-    name: obj.name.trim(),
-    description: typeof obj.description === 'string' ? obj.description : fallback.description,
+    ...migrated,
     updatedAt: new Date().toISOString(),
-    createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : fallback.createdAt,
-    scenarios: Array.isArray(obj.scenarios) && obj.scenarios.length > 0 ? obj.scenarios : fallback.scenarios,
-    greenhouse: { ...fallback.greenhouse, ...(obj.greenhouse || {}) },
-    carbon: { ...fallback.carbon, ...(obj.carbon || {}) },
-    ocean: { ...fallback.ocean, ...(obj.ocean || {}) },
-    precipitation: { ...fallback.precipitation, ...(obj.precipitation || {}) },
-    deforestation: { ...fallback.deforestation, ...(obj.deforestation || {}) },
-    renewables: { ...fallback.renewables, ...(obj.renewables || {}) },
-    biodiversity: { ...fallback.biodiversity, ...(obj.biodiversity || {}) },
-    risk: { ...fallback.risk, ...(obj.risk || {}) },
-    notes: { ...fallback.notes, ...(obj.notes || {}) },
   };
 }
 
