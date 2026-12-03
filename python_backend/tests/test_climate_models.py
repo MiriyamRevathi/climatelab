@@ -12,6 +12,7 @@ from climate_engine import (
     compute_linear_regression,
     methane_n2o_overlap,
     check_two_box_energy_balance,
+    check_two_box_timestep_stability,
     run_climate_sensitivity_envelope,
     run_two_box_ebm,
     verify_bern_carbon_mass_balance,
@@ -106,3 +107,8 @@ def test_bern_carbon_mass_balance():
     assert res["fractions_valid"] is True
     assert res["mass_conserved"] is True
     assert 0.0 < float(res["airborne_fraction"]) < 1.0
+
+
+def test_two_box_timestep_convergence():
+    res = check_two_box_timestep_stability(target_forcing_wm2=5.0, ecs_celsius=3.0, horizon_years=50)
+    assert res["converged"] is True
