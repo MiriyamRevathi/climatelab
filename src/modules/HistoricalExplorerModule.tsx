@@ -56,6 +56,7 @@ export function HistoricalExplorerModule() {
   const [selectedVar, setSelectedVar] = useState('tempAnomalyC');
   const [zThreshold, setZThreshold] = useState(1.8);
   const [splitYear, setSplitYear] = useState(1975);
+  const [maWindow, setMaWindow] = useState(10);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const chartRef = useRef<HTMLDivElement | null>(null);
@@ -71,7 +72,7 @@ export function HistoricalExplorerModule() {
     const xs = rows.map((r, i) => Number(r[columnMapping.timeColumn] ?? r.year ?? i + 1));
     const ys = rows.map((r) => Number(r[activeCol] ?? 0));
     const reg = computeLinearRegression(xs, ys);
-    const ma = computeMovingAverage(ys, 10);
+    const ma = computeMovingAverage(ys, maWindow);
     const anomalies = detectAnomalies(ys, zThreshold);
     const anomalyIndices = new Set(anomalies.map((a) => a.index));
 
@@ -89,7 +90,7 @@ export function HistoricalExplorerModule() {
     }));
 
     return { reg, anomalies, statsA, statsB, chartData, minX: Math.min(...xs), maxX: Math.max(...xs) };
-  }, [rows, headers, activeCol, zThreshold, splitYear]);
+  }, [rows, headers, activeCol, zThreshold, splitYear, maWindow]);
 
   const handleUploadCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -147,6 +148,7 @@ export function HistoricalExplorerModule() {
                 setSelectedVar('tempAnomalyC');
                 setZThreshold(1.8);
                 setSplitYear(1975);
+                setMaWindow(10);
                 setSourceLabel('Synthetic Educational Historical Proxy Dataset (1850–2025) · Not Official Records');
                 setStatusMsg(null);
               }}
@@ -224,6 +226,15 @@ export function HistoricalExplorerModule() {
             onChange={setSplitYear}
           />
           <ParameterSlider
+            label="Moving Average Window"
+            value={maWindow}
+            min={3}
+            max={30}
+            step={1}
+            unit="yr"
+            onChange={setMaWindow}
+          />
+          <ParameterSlider
             label="Anomaly Z-Score Threshold"
             value={zThreshold}
             min={1.0}
@@ -288,7 +299,7 @@ export function HistoricalExplorerModule() {
                 <Line
                   type="monotone"
                   dataKey="movingAvg"
-                  name="10-yr Moving Avg"
+                  name={`${maWindow}-yr Moving Avg`}
                   stroke={CHART_COLORS.forest}
                   strokeWidth={2.5}
                   dot={false}

@@ -2291,3 +2291,14 @@ export function computeRegressionWithDiagnostics(
     residualStdDev: base.standardError,
   };
 }
+
+export function computeExponentialMovingAverage(values: number[], span: number): number[] {
+  if (values.length === 0) return [];
+  const safeSpan = Math.max(1, Math.round(span));
+  const alpha = 2 / (safeSpan + 1);
+  const out: number[] = [round(values[0], 3)];
+  for (let i = 1; i < values.length; i++) {
+    out.push(round(alpha * values[i] + (1 - alpha) * out[i - 1], 3));
+  }
+  return out;
+}
