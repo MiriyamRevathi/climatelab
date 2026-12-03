@@ -87,3 +87,11 @@ test('all 6 precipitation regime seasonal weights sum to 1.0', () => {
     assert.ok(Math.abs(r.weightSum - 1.0) <= 1e-3, `${r.region} weightSum=${r.weightSum}`);
   }
 });
+
+import { computeClausiusClapeyronScalingRange } from '../climateModels.ts';
+
+test('computeClausiusClapeyronScalingRange brackets 7%/C extreme rainfall scaling', () => {
+  const cc = computeClausiusClapeyronScalingRange(2.5);
+  assert.ok(cc.low < cc.central && cc.central < cc.high);
+  assert.equal(cc.unit, '%');
+});

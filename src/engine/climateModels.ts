@@ -2605,3 +2605,17 @@ export function listPrecipitationRegimeProfiles(): Array<{
     };
   });
 }
+
+export function computeClausiusClapeyronScalingRange(
+  warmingC: number,
+  rateLowPctPerC = 6.0,
+  rateHighPctPerC = 7.5
+): UncertaintyInterval {
+  if (!Number.isFinite(warmingC) || warmingC < 0) {
+    throw new Error(`warmingC must be non-negative finite (received ${warmingC}).`);
+  }
+  const low = round((Math.pow(1 + rateLowPctPerC / 100, warmingC) - 1) * 100, 1);
+  const central = round((Math.pow(1.07, warmingC) - 1) * 100, 1);
+  const high = round((Math.pow(1 + rateHighPctPerC / 100, warmingC) - 1) * 100, 1);
+  return buildUncertaintyInterval(central, low, high, '%', 'clausius_clapeyron_rate_bounds');
+}
