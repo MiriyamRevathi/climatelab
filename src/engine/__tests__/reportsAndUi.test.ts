@@ -44,3 +44,13 @@ test('report table numbering conventions follow Table 1 and Table 2 sequence', (
   const captions = ['Table 1. Multi-scenario summary', 'Table 2. Cross-laboratory snapshot'];
   assert.ok(captions[0].startsWith('Table 1.') && captions[1].startsWith('Table 2.'));
 });
+
+import { buildReportParameterAppendix } from '../climateModels.ts';
+
+test('buildReportParameterAppendix produces deterministic project parameter hash', () => {
+  const proj = createDefaultProject();
+  const a = buildReportParameterAppendix(proj);
+  const b = buildReportParameterAppendix(proj);
+  assert.equal(a.projectHash, b.projectHash);
+  assert.equal(a.modelVersion, CLIMATE_MODEL_VERSION);
+});
