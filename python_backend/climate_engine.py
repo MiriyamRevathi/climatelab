@@ -180,3 +180,22 @@ def check_two_box_energy_balance(
         "discrepancy_zj": round(discrepancy, 2),
         "surface_above_deep": surface_above_deep,
     }
+
+
+def run_climate_sensitivity_envelope(
+    target_forcing_wm2: float,
+    ecs_values: Tuple[float, ...] = (1.5, 3.0, 4.5),
+    horizon_years: int = 75,
+) -> Dict[str, object]:
+    """Run the two-box EBM across an ECS sensitivity envelope and verify monotonicity."""
+    sorted_ecs = sorted(ecs_values)
+    finals = []
+    for ecs in sorted_ecs:
+        series = run_two_box_ebm(target_forcing_wm2, ecs_celsius=ecs, horizon_years=horizon_years)
+        finals.append({"ecs_celsius": ecs, "final_surface_temp_c": series[-1]["surface_temp_c"]})
+    monotonic = all(
+        finals[i]["final_surface_temp_c"] >= finals[i - 1]["final_surface_temp_c"]
+        for i in range(1, len(finals))
+    )
+    spread = round(finals[-1]["final_surface_temp_c"] - finals[0]["final_surface_temp_c"], 3) if len(finals) >= 2 else 0.0
+    return {"runs": finals, "monotonic_with_ecs": monotonic, "spread_c": spread}

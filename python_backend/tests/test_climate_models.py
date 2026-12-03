@@ -12,6 +12,7 @@ from climate_engine import (
     compute_linear_regression,
     methane_n2o_overlap,
     check_two_box_energy_balance,
+    run_climate_sensitivity_envelope,
     run_two_box_ebm,
     validate_forcing_components,
 )
@@ -91,3 +92,9 @@ def test_two_box_ebm_energy_conservation():
     res = check_two_box_energy_balance(series, ecs_celsius=3.0)
     assert res["conserved"] is True
     assert res["surface_above_deep"] is True
+
+
+def test_climate_sensitivity_envelope_monotonic():
+    env = run_climate_sensitivity_envelope(target_forcing_wm2=5.0, ecs_values=(1.5, 3.0, 4.5), horizon_years=75)
+    assert env["monotonic_with_ecs"] is True
+    assert env["spread_c"] > 0.5
