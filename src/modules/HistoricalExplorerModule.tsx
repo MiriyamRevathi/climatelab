@@ -13,6 +13,7 @@ import {
 import { Upload } from 'lucide-react';
 import {
   generateSyntheticHistoricalDataset,
+  inferDatasetColumnMapping,
   parseCsvText,
 } from '../data/educationalDatasets';
 import {
@@ -59,17 +60,15 @@ export function HistoricalExplorerModule() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const chartRef = useRef<HTMLDivElement | null>(null);
 
-  const numericColumns = useMemo(() => {
-    const sample = rows[0] || {};
-    return headers.filter((h) => h.toLowerCase() !== 'year' && typeof sample[h] === 'number');
-  }, [headers, rows]);
+  const columnMapping = useMemo(() => inferDatasetColumnMapping(headers, rows), [headers, rows]);
+  const numericColumns = columnMapping.numericColumns;
 
   const activeCol = numericColumns.includes(selectedVar)
     ? selectedVar
     : numericColumns[0] || 'tempAnomalyC';
 
   const analysis = useMemo(() => {
-    const xs = rows.map((r, i) => Number(r.year ?? r[headers[0]] ?? i + 1));
+    const xs = rows.map((r, i) => Number(r[columnMapping.timeColumn] ?? r.year ?? i + 1));
     const ys = rows.map((r) => Number(r[activeCol] ?? 0));
     const reg = computeLinearRegression(xs, ys);
     const ma = computeMovingAverage(ys, 10);

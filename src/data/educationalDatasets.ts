@@ -361,3 +361,28 @@ function round2(v: number): number {
 function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
 }
+
+export interface DatasetColumnMapping {
+  timeColumn: string;
+  numericColumns: string[];
+  categoricalColumns: string[];
+  rowCount: number;
+}
+
+export function inferDatasetColumnMapping(
+  headers: string[],
+  rows: Record<string, string | number>[]
+): DatasetColumnMapping {
+  const sample = rows[0] || {};
+  const timeColumn =
+    headers.find((h) => ['year', 'date', 'day', 'time'].includes(h.toLowerCase())) ||
+    headers[0] ||
+    'year';
+  const numericColumns = headers.filter(
+    (h) => h !== timeColumn && typeof sample[h] === 'number' && Number.isFinite(sample[h] as number)
+  );
+  const categoricalColumns = headers.filter(
+    (h) => h !== timeColumn && !numericColumns.includes(h)
+  );
+  return { timeColumn, numericColumns, categoricalColumns, rowCount: rows.length };
+}
