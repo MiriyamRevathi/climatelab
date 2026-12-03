@@ -343,3 +343,6 @@ def validate_radiative_forcing_inputs(
     if not math.isfinite(ecs_celsius) or ecs_celsius < 0.8 or ecs_celsius > 8.0:
         errors.append("ecs_celsius must be finite within [0.8, 8.0]")
     return errors
+
+
+ENGINE_VERSION = "1.1.0-edu"

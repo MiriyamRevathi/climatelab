@@ -176,3 +176,15 @@ def test_flask_service_request_validation_contract():
     bad_resp = client.post("/sim/greenhouse", json={"co2_ppm": 10.0, "ecs_celsius": 3.0})
     assert bad_resp.status_code == 400
     assert bad_resp.get_json()["code"] == "OUT_OF_BOUNDS"
+
+
+def test_flask_health_and_version_endpoints():
+    from flask_sim_service import app
+
+    client = app.test_client()
+    h = client.get("/sim/health")
+    v = client.get("/sim/version")
+    assert h.status_code == 200
+    assert h.get_json()["database"] == "none"
+    assert v.status_code == 200
+    assert v.get_json()["engine_version"] == "1.1.0-edu"
