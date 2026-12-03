@@ -59,3 +59,14 @@ test('accessible chart summary formats title, count, axis, and unit', () => {
   const summary = 'Warming Trajectory: chart containing 76 data points across year measured in degC.';
   assert.ok(summary.includes('76 data points') && summary.includes('degC'));
 });
+
+import { validatePrintableReportReadiness } from '../climateModels.ts';
+
+test('validatePrintableReportReadiness verifies default project report sections are complete', () => {
+  const proj = createDefaultProject();
+  assert.equal(validatePrintableReportReadiness(proj).ready, true);
+  assert.equal(
+    validatePrintableReportReadiness({ ...proj, notes: { ...proj.notes, summary: '' } }).ready,
+    false
+  );
+});

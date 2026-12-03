@@ -3016,3 +3016,15 @@ export function buildReportParameterAppendix(project: ClimateProject): {
     activeScenarioId: project.activeScenarioId,
   };
 }
+
+export function validatePrintableReportReadiness(project: ClimateProject): {
+  ready: boolean;
+  missingFields: string[];
+} {
+  const missingFields: string[] = [];
+  if (!project.notes.title.trim()) missingFields.push('notes.title');
+  if (!project.notes.summary.trim()) missingFields.push('notes.summary');
+  if (!project.notes.methodologyNotes.trim()) missingFields.push('notes.methodologyNotes');
+  if (project.scenarios.length === 0) missingFields.push('scenarios');
+  return { ready: missingFields.length === 0, missingFields };
+}
