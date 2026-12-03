@@ -2566,3 +2566,25 @@ export function decomposeSeaLevelContributions2100(params: OceanParams): {
     antarcticaPct: round((last.antarcticaM / denom) * 100, 1),
   };
 }
+
+export function validateCoastalSurgeParams(params: OceanParams): InputValidationResult {
+  const base = validateOceanInputs(params);
+  const extra: ScientificDiagnostic[] = [];
+  if (!Number.isFinite(params.stormSurgeMeters) || params.stormSurgeMeters < 0 || params.stormSurgeMeters > 12) {
+    extra.push({
+      code: 'OUT_OF_PHYSICAL_BOUNDS',
+      severity: 'error',
+      field: 'stormSurgeMeters',
+      value: params.stormSurgeMeters,
+      expectedRange: [0, 12],
+      message: 'stormSurgeMeters must lie between 0 and 12 m.',
+    });
+  }
+  const all = [...base.diagnostics, ...extra];
+  return {
+    valid: all.every((d) => d.severity !== 'error'),
+    diagnostics: all,
+    errors: all.filter((d) => d.severity === 'error'),
+    warnings: all.filter((d) => d.severity === 'warning'),
+  };
+}

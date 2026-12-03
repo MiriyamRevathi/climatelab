@@ -70,3 +70,10 @@ test('decomposeSeaLevelContributions2100 shares sum to ~100%', () => {
   const sum = shares.thermostericPct + shares.glaciersPct + shares.greenlandPct + shares.antarcticaPct;
   assert.ok(Math.abs(sum - 100) <= 0.5);
 });
+
+import { validateCoastalSurgeParams } from '../climateModels.ts';
+
+test('validateCoastalSurgeParams rejects negative or extreme storm surges', () => {
+  assert.equal(validateCoastalSurgeParams(SAMPLE_OCEAN).valid, true);
+  assert.equal(validateCoastalSurgeParams({ ...SAMPLE_OCEAN, stormSurgeMeters: -0.5 }).valid, false);
+});
