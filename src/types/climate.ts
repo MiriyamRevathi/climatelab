@@ -286,3 +286,23 @@ export interface FixtureVerificationResult {
   total: number;
   failures: string[];
 }
+
+export interface ToleranceSpec {
+  absTol: number;
+  relTol: number;
+  justification: string;
+}
+
+export interface PrecisionPolicyEntry {
+  modelId: string;
+  integrationMethod: string;
+  displayDecimals: number;
+  tolerance: ToleranceSpec;
+}
+
+export interface ToleranceComparisonResult {
+  passed: boolean;
+  absError: number;
+  relError: number;
+  allowedError: number;
+}
