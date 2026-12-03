@@ -24,6 +24,9 @@ import {
   SummaryStatistics,
   ToleranceComparisonResult,
   ToleranceSpec,
+  UncertaintyInterval,
+  UncertaintyLikelihoodScale,
+  UncertaintyTermDefinition,
   UnitDefinition,
 } from '../types/climate';
 
@@ -628,6 +631,73 @@ export function assertSyntheticDatasetLabeled(record: DatasetProvenanceRecord): 
       throw new Error(`${record.datasetId}: synthetic dataset disclaimer must explicitly mention synthetic origin.`);
     }
   }
+}
+
+export const UNCERTAINTY_TERMINOLOGY_GUIDE: UncertaintyTermDefinition[] = [
+  {
+    term: 'virtually_certain',
+    label: 'Virtually Certain',
+    probabilityRangePct: [99, 100],
+    guidance: 'Outcomes holding across the full calibrated physical parameter envelope.',
+  },
+  {
+    term: 'very_likely',
+    label: 'Very Likely',
+    probabilityRangePct: [90, 100],
+    guidance: 'Outcomes supported across 90%+ of sampled parameter combinations.',
+  },
+  {
+    term: 'likely',
+    label: 'Likely',
+    probabilityRangePct: [66, 100],
+    guidance: 'Outcomes consistent with the central IPCC-style ECS range (2.0-4.0 degC).',
+  },
+  {
+    term: 'about_as_likely_as_not',
+    label: 'About as Likely as Not',
+    probabilityRangePct: [33, 66],
+    guidance: 'Outcomes strongly sensitive to uncertain feedback or policy parameters.',
+  },
+  {
+    term: 'unlikely',
+    label: 'Unlikely',
+    probabilityRangePct: [0, 33],
+    guidance: 'Outcomes realized only in low-probability parameter tails.',
+  },
+  {
+    term: 'very_unlikely',
+    label: 'Very Unlikely',
+    probabilityRangePct: [0, 10],
+    guidance: 'Extreme tail outcomes requiring boundary-case forcing or sensitivity.',
+  },
+];
+
+export function classifyConfidenceLikelihood(probability01: number): UncertaintyLikelihoodScale {
+  if (!Number.isFinite(probability01) || probability01 < 0 || probability01 > 1) {
+    throw new Error(`Probability must be a finite number between 0 and 1 (received ${probability01}).`);
+  }
+  if (probability01 >= 0.99) return 'virtually_certain';
+  if (probability01 >= 0.9) return 'very_likely';
+  if (probability01 >= 0.66) return 'likely';
+  if (probability01 >= 0.33) return 'about_as_likely_as_not';
+  if (probability01 > 0.1) return 'unlikely';
+  return 'very_unlikely';
+}
+
+export function buildUncertaintyInterval(
+  central: number,
+  low: number,
+  high: number,
+  unit: string,
+  method: string
+): UncertaintyInterval {
+  if (!Number.isFinite(central) || !Number.isFinite(low) || !Number.isFinite(high)) {
+    throw new Error('Uncertainty interval bounds and central value must be finite numbers.');
+  }
+  if (low > central || central > high) {
+    throw new Error(`Uncertainty interval must satisfy low <= central <= high (received ${low}, ${central}, ${high}).`);
+  }
+  return { central, low, high, unit, method };
 }
 
 export const PHYSICAL_CONSTANTS = {
