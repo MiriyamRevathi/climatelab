@@ -2843,3 +2843,47 @@ export function computeAdaptationBenefitSummary(params: RiskAssessmentParams): {
     assumedEffectivenessCapPct: 45,
   };
 }
+
+export interface TornadoSensitivityBar {
+  driver: string;
+  lowOutcome: number;
+  highOutcome: number;
+  swing: number;
+}
+
+export function runRiskTornadoSensitivity(params: RiskAssessmentParams): TornadoSensitivityBar[] {
+  const sweeps: Array<{ driver: string; low: RiskAssessmentParams; high: RiskAssessmentParams }> = [
+    {
+      driver: 'Global Warming (1.5 vs 3.5 degC)',
+      low: { ...params, warmingC: 1.5 },
+      high: { ...params, warmingC: 3.5 },
+    },
+    {
+      driver: 'Sea-Level Rise (0.3 vs 1.1 m)',
+      low: { ...params, seaLevelRiseM: 0.3 },
+      high: { ...params, seaLevelRiseM: 1.1 },
+    },
+    {
+      driver: 'Adaptation Investment (80% vs 10%)',
+      low: { ...params, adaptationInvestmentPct: 80 },
+      high: { ...params, adaptationInvestmentPct: 10 },
+    },
+    {
+      driver: 'Urban Density Index (0.3 vs 0.95)',
+      low: { ...params, urbanDensityIndex: 0.3 },
+      high: { ...params, urbanDensityIndex: 0.95 },
+    },
+  ];
+  return sweeps
+    .map((s) => {
+      const lowOutcome = runClimateRiskAssessment(s.low).compositeMitigated;
+      const highOutcome = runClimateRiskAssessment(s.high).compositeMitigated;
+      return {
+        driver: s.driver,
+        lowOutcome,
+        highOutcome,
+        swing: round(Math.abs(highOutcome - lowOutcome), 1),
+      };
+    })
+    .sort((a, b) => b.swing - a.swing);
+}
