@@ -22,3 +22,16 @@ import { HAZARD_WEIGHTING_METADATA } from '../climateModels.ts';
 test('HAZARD_WEIGHTING_METADATA exposes weights summing to 1.0', () => {
   assert.equal(HAZARD_WEIGHTING_METADATA.hazardCount * HAZARD_WEIGHTING_METADATA.weightPerHazard, 1.0);
 });
+
+import { evaluateCompoundHazardAmplification } from '../climateModels.ts';
+
+test('evaluateCompoundHazardAmplification detects concurrent hot-dry stress', () => {
+  const highHeatDrought = evaluateCompoundHazardAmplification({
+    ...SAMPLE_RISK,
+    warmingC: 3.5,
+    precipitationShiftPct: -25,
+    adaptationInvestmentPct: 10,
+  });
+  assert.equal(highHeatDrought.compoundHotDryActive, true);
+  assert.ok(highHeatDrought.compoundMultiplier > 1);
+});

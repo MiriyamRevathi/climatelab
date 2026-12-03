@@ -2800,3 +2800,28 @@ export const HAZARD_WEIGHTING_METADATA = {
   maxAdaptationReductionFraction: 0.45,
   disclaimer: 'Composite risk indices are educational normalized proxies (0-100), not actuarial loss probabilities.',
 } as const;
+
+export function evaluateCompoundHazardAmplification(params: RiskAssessmentParams): {
+  compoundHotDryActive: boolean;
+  compoundFloodSurgeActive: boolean;
+  compoundMultiplier: number;
+  adjustedCompositeMitigated: number;
+} {
+  const base = runClimateRiskAssessment(params);
+  const heat = base.hazards.find((h) => h.hazard.includes('Heat'))?.mitigatedIndex ?? 0;
+  const drought = base.hazards.find((h) => h.hazard.includes('Drought'))?.mitigatedIndex ?? 0;
+  const flood = base.hazards.find((h) => h.hazard.includes('Flooding'))?.mitigatedIndex ?? 0;
+  const coastal = base.hazards.find((h) => h.hazard.includes('Coastal'))?.mitigatedIndex ?? 0;
+
+  const compoundHotDryActive = heat >= 50 && drought >= 50;
+  const compoundFloodSurgeActive = flood >= 50 && coastal >= 50;
+  const compoundMultiplier =
+    1 + (compoundHotDryActive ? 0.08 : 0) + (compoundFloodSurgeActive ? 0.08 : 0);
+
+  return {
+    compoundHotDryActive,
+    compoundFloodSurgeActive,
+    compoundMultiplier: round(compoundMultiplier, 2),
+    adjustedCompositeMitigated: round(clamp(base.compositeMitigated * compoundMultiplier, 0, 100), 1),
+  };
+}
