@@ -2355,3 +2355,32 @@ export const SCENARIO_PRESETS_WITH_PROVENANCE: ScenarioPresetWithProvenance[] = 
     parameters: { ...scn },
   })
 );
+
+export function cloneScenarioParameters(
+  source: ScenarioParameters,
+  newId: string,
+  newName?: string
+): ScenarioParameters {
+  return {
+    ...source,
+    id: newId,
+    name: newName || `${source.name} (Clone)`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function compareScenarioOutcomes(a: ScenarioParameters, b: ScenarioParameters): {
+  deltaTemp2100C: number;
+  deltaCo22100Ppm: number;
+  deltaSeaLevel2100M: number;
+  deltaCumulativeGtCO2: number;
+} {
+  const runA = runIntegratedScenario(a);
+  const runB = runIntegratedScenario(b);
+  return {
+    deltaTemp2100C: round(runB.temp2100C - runA.temp2100C, 3),
+    deltaCo22100Ppm: round(runB.co22100Ppm - runA.co22100Ppm, 1),
+    deltaSeaLevel2100M: round(runB.seaLevel2100M - runA.seaLevel2100M, 3),
+    deltaCumulativeGtCO2: round(runB.cumulativeEmissionsGtCO2 - runA.cumulativeEmissionsGtCO2, 0),
+  };
+}

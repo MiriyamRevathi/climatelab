@@ -30,3 +30,17 @@ test('SCENARIO_PRESETS_WITH_PROVENANCE tags every preset with provenanceNote', (
     assert.ok(preset.parameters.durationYears > 0);
   }
 });
+
+import { cloneScenarioParameters, compareScenarioOutcomes } from '../climateModels.ts';
+
+test('cloneScenarioParameters creates isolated copy and compareScenarioOutcomes computes deltas', () => {
+  const low = SCENARIO_PRESETS_WITH_PROVENANCE[0].parameters;
+  const high = SCENARIO_PRESETS_WITH_PROVENANCE[2].parameters;
+  const cloned = cloneScenarioParameters(low, 'clone-1');
+  assert.equal(cloned.id, 'clone-1');
+  assert.equal(cloned.ecsCelsius, low.ecsCelsius);
+
+  const diff = compareScenarioOutcomes(low, high);
+  assert.ok(diff.deltaTemp2100C > 0);
+  assert.ok(diff.deltaCo22100Ppm > 0);
+});
