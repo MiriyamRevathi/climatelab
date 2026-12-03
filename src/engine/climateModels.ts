@@ -6,6 +6,7 @@ import {
   GreenhouseParams,
   InputValidationResult,
   LinearRegressionResult,
+  ModelAssumptionEntry,
   ModelGovernanceAuditResult,
   ModelGovernanceMetadata,
   OceanParams,
@@ -501,6 +502,64 @@ export function assertFiniteSeries(label: string, values: number[]): void {
       throw new Error(`Non-finite value in ${label} at index ${i}: ${values[i]}`);
     }
   }
+}
+
+export const MODEL_ASSUMPTIONS_REGISTRY: ModelAssumptionEntry[] = [
+  {
+    id: 'rf-preindustrial-baseline',
+    modelId: 'radiative_forcing',
+    category: 'boundary_condition',
+    statement: 'Pre-industrial reference concentrations are fixed at 280 ppm CO2, 722 ppb CH4, and 270 ppb N2O.',
+    impactOnOutputs: 'Shifts zero-forcing reference point across all greenhouse gas comparisons.',
+  },
+  {
+    id: 'rf-linear-feedback',
+    modelId: 'radiative_forcing',
+    category: 'physics',
+    statement: 'Climate feedback parameter lambda = 3.7 / ECS assumes state-independent linear feedback.',
+    impactOnOutputs: 'Equilibrium warming scales linearly with total radiative forcing and ECS.',
+    editableByParameter: 'ecsCelsius',
+  },
+  {
+    id: 'ebm-heat-capacities',
+    modelId: 'two_box_ebm',
+    category: 'calibration',
+    statement: 'Mixed-layer heat capacity (8.2 W yr m^-2 K^-1) and deep-ocean heat capacity (105 W yr m^-2 K^-1) represent global-mean effective depths.',
+    impactOnOutputs: 'Controls transient climate response lag relative to equilibrium warming.',
+  },
+  {
+    id: 'ebm-2025-initial-state',
+    modelId: 'two_box_ebm',
+    category: 'boundary_condition',
+    statement: 'Initial 2025 temperatures are set to 1.25 degC surface and 0.22 degC deep ocean with 2.75 W m^-2 baseline forcing.',
+    impactOnOutputs: 'Anchors transient trajectories to contemporary warming commitments.',
+  },
+  {
+    id: 'scn-no-permafrost-tipping',
+    modelId: 'integrated_scenario',
+    category: 'scope',
+    statement: 'Four-pool carbon cycle omits nonlinear permafrost methane/CO2 release and wildfire carbon tipping points.',
+    impactOnOutputs: 'May underestimate late-century warming in high-emission scenarios above +3 degC.',
+  },
+  {
+    id: 'ocean-additive-components',
+    modelId: 'ocean_sea_level',
+    category: 'scope',
+    statement: 'Sea-level rise sums thermosteric, mountain glacier, Greenland, and Antarctic terms without rapid marine ice-cliff collapse.',
+    impactOnOutputs: 'Represents smooth educational projections rather than extreme tail-risk ice-sheet disintegration.',
+    editableByParameter: 'antarcticInstability',
+  },
+];
+
+export function getModelAssumptions(modelId?: string): ModelAssumptionEntry[] {
+  if (!modelId) {
+    return MODEL_ASSUMPTIONS_REGISTRY;
+  }
+  return MODEL_ASSUMPTIONS_REGISTRY.filter((entry) => entry.modelId === modelId);
+}
+
+export function listAssumptionModelIds(): string[] {
+  return Array.from(new Set(MODEL_ASSUMPTIONS_REGISTRY.map((entry) => entry.modelId)));
 }
 
 export const PHYSICAL_CONSTANTS = {

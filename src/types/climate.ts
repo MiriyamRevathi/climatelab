@@ -306,3 +306,18 @@ export interface ToleranceComparisonResult {
   relError: number;
   allowedError: number;
 }
+
+export type ModelAssumptionCategory =
+  | 'physics'
+  | 'boundary_condition'
+  | 'calibration'
+  | 'scope';
+
+export interface ModelAssumptionEntry {
+  id: string;
+  modelId: string;
+  category: ModelAssumptionCategory;
+  statement: string;
+  impactOnOutputs: string;
+  editableByParameter?: string;
+}
