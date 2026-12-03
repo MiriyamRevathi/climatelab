@@ -25,3 +25,15 @@ test('computeMovingAverage handles leading nulls, window=1, and window > length'
   assert.deepEqual(computeMovingAverage([1, 2], 5), [null, null]);
   assert.equal(computeSummaryStatistics([]).count, 0);
 });
+
+import { detectAnomalies } from '../climateModels.ts';
+
+test('detectAnomalies validates threshold, ignores constant series, and flags spikes', () => {
+  assert.deepEqual(detectAnomalies([5, 5, 5, 5], 1.5), []);
+  assert.throws(() => detectAnomalies([1, 2, 3], 0), /positive finite/);
+
+  const series = [0, 0.1, -0.1, 0.05, -0.05, 0.02, 0.01, -0.02, 4.5];
+  const flagged = detectAnomalies(series, 1.8);
+  assert.equal(flagged.length, 1);
+  assert.equal(flagged[0].index, 8);
+});

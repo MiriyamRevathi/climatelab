@@ -11,6 +11,7 @@ from climate_engine import (
     calculate_radiative_forcing,
     compute_linear_regression,
     compute_moving_average,
+    detect_anomalies,
     methane_n2o_overlap,
     check_two_box_energy_balance,
     check_two_box_timestep_stability,
@@ -120,3 +121,10 @@ def test_regression_and_moving_average_edge_cases():
     assert compute_linear_regression([2000.0, 2000.0], [1.0, 2.0])["slope"] == 0.0
     assert compute_moving_average([1.0, 2.0, 3.0, 4.0], 3) == [None, None, 2.0, 3.0]
     assert compute_moving_average([1.0, 2.0], 5) == [None, None]
+
+
+def test_anomaly_detection_thresholds():
+    assert detect_anomalies([2.0, 2.0, 2.0, 2.0], 1.5) == []
+    flagged = detect_anomalies([0.0, 0.1, -0.1, 0.05, -0.05, 0.02, 0.01, -0.02, 4.5], 1.8)
+    assert len(flagged) == 1
+    assert flagged[0]["index"] == 8
