@@ -73,3 +73,16 @@ test('RENEWABLE_LCOE_ASSUMPTIONS exposes transparent learning and escalation fac
   assert.ok(RENEWABLE_LCOE_ASSUMPTIONS.solarAnnualLearningFactor < 1);
   assert.ok(RENEWABLE_LCOE_ASSUMPTIONS.fossilAnnualEscalationFactor > 1);
 });
+
+import { validateBiodiversityInputs } from '../climateModels.ts';
+
+test('validateBiodiversityInputs rejects out-of-range habitat loss and pH drop', () => {
+  assert.equal(
+    validateBiodiversityInputs({ warmingC: 2.3, habitatLossPct: 22, conservationProtectionPct: 30, oceanPhDrop: 0.24 }).valid,
+    true
+  );
+  assert.equal(
+    validateBiodiversityInputs({ warmingC: 2.3, habitatLossPct: 120, conservationProtectionPct: 30, oceanPhDrop: 0.24 }).valid,
+    false
+  );
+});
