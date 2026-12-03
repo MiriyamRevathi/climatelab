@@ -386,3 +386,55 @@ export function inferDatasetColumnMapping(
   );
   return { timeColumn, numericColumns, categoricalColumns, rowCount: rows.length };
 }
+
+export interface CsvRowDiagnostic {
+  lineNumber: number;
+  reason: string;
+}
+
+export interface CsvParseDiagnosticsResult {
+  headers: string[];
+  rows: Record<string, string | number>[];
+  skippedRows: CsvRowDiagnostic[];
+  totalLinesRead: number;
+}
+
+export function parseCsvWithDiagnostics(csvText: string): CsvParseDiagnosticsResult {
+  const rawLines = csvText.split(/\r?\n/);
+  const active: Array<{ lineNumber: number; text: string }> = [];
+  rawLines.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0 && !trimmed.startsWith('#')) {
+      active.push({ lineNumber: idx + 1, text: trimmed });
+    }
+  });
+  if (active.length < 2) {
+    throw new Error('CSV must contain a header row and at least one data row.');
+  }
+  const headers = active[0].text.split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+  const rows: Record<string, string | number>[] = [];
+  const skippedRows: CsvRowDiagnostic[] = [];
+
+  for (let i = 1; i < active.length; i++) {
+    const { lineNumber, text } = active[i];
+    const cols = text.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    if (cols.length !== headers.length) {
+      skippedRows.push({
+        lineNumber,
+        reason: `Expected ${headers.length} columns, got ${cols.length}`,
+      });
+      continue;
+    }
+    const record: Record<string, string | number> = {};
+    headers.forEach((h, idx) => {
+      const raw = cols[idx];
+      const num = Number(raw);
+      record[h] = raw !== '' && Number.isFinite(num) ? num : raw;
+    });
+    rows.push(record);
+  }
+  if (rows.length === 0) {
+    throw new Error('No valid data rows matched the CSV column structure.');
+  }
+  return { headers, rows, skippedRows, totalLinesRead: active.length - 1 };
+}
