@@ -73,3 +73,10 @@ test('reconcileProjectEmissions summarizes scenario, grid, forest, and household
   assert.ok(rec.renewablesAvoidedGtCO2 > 0);
   assert.ok(rec.householdNetTonsYr > 0);
 });
+
+import { propagateRiskUncertaintyEnvelope } from '../climateModels.ts';
+
+test('propagateRiskUncertaintyEnvelope brackets central composite risk', () => {
+  const env = propagateRiskUncertaintyEnvelope(SAMPLE_RISK, 0.6);
+  assert.ok(env.low <= env.central && env.central <= env.high);
+});
