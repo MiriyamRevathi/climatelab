@@ -2315,3 +2315,27 @@ export const GREENHOUSE_PARAMETER_METADATA: Record<
   ecsCelsius: { label: 'Equilibrium Climate Sensitivity', unit: 'degC', min: 1.5, max: 5.0 },
   horizonYears: { label: 'Simulation Horizon', unit: 'yr', min: 20, max: 150 },
 };
+
+export interface ForcingContributionItem {
+  component: string;
+  forcingWm2: number;
+  absSharePct: number;
+}
+
+export function computeForcingContributionShares(
+  breakdown: RadiativeForcingBreakdown
+): ForcingContributionItem[] {
+  const items = [
+    { component: 'CO2', forcingWm2: breakdown.co2Wm2 },
+    { component: 'CH4', forcingWm2: breakdown.ch4Wm2 },
+    { component: 'N2O', forcingWm2: breakdown.n2oWm2 },
+    { component: 'Aerosols', forcingWm2: breakdown.aerosolWm2 },
+    { component: 'Albedo', forcingWm2: breakdown.albedoWm2 },
+  ];
+  const totalAbs = items.reduce((s, it) => s + Math.abs(it.forcingWm2), 0);
+  return items.map((it) => ({
+    component: it.component,
+    forcingWm2: it.forcingWm2,
+    absSharePct: totalAbs > 1e-9 ? round((Math.abs(it.forcingWm2) / totalAbs) * 100, 1) : 0,
+  }));
+}
