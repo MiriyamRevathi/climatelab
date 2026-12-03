@@ -2729,3 +2729,16 @@ export const RENEWABLE_LCOE_ASSUMPTIONS = {
   storageCostWeightUsdMwhPerRatio: 18,
   notes: 'Stylized learning-curve LCOE educational parameterization; varies strongly by region and WACC.',
 } as const;
+
+export function validateBiodiversityInputs(params: BiodiversityParams): InputValidationResult {
+  const checks: Array<[string, number, ParameterBoundSpec]> = [
+    ['warmingC', params.warmingC, { field: 'warmingC', unit: 'delta_degC', hardMin: 0, hardMax: 8, calibratedMin: 0.5, calibratedMax: 5 }],
+    ['habitatLossPct', params.habitatLossPct, { field: 'habitatLossPct', unit: '%', hardMin: 0, hardMax: 100 }],
+    ['conservationProtectionPct', params.conservationProtectionPct, { field: 'conservationProtectionPct', unit: '%', hardMin: 0, hardMax: 100 }],
+    ['oceanPhDrop', params.oceanPhDrop, { field: 'oceanPhDrop', unit: 'pH', hardMin: 0, hardMax: 1.0 }],
+  ];
+  const diagnostics = checks
+    .map(([field, val, bound]) => validateParameterBounds(field, val, bound))
+    .filter((d): d is ScientificDiagnostic => d !== null);
+  return summarizeValidation(diagnostics);
+}
