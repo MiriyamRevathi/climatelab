@@ -17,6 +17,7 @@ from climate_engine import (
     check_two_box_energy_balance,
     check_two_box_timestep_stability,
     run_climate_sensitivity_envelope,
+    run_benchmark_forcing_suite,
     run_two_box_ebm,
     verify_bern_carbon_mass_balance,
     validate_forcing_components,
@@ -135,3 +136,8 @@ def test_mean_confidence_interval_95():
     ci = compute_mean_ci_95([1.0, 1.2, 0.8, 1.1, 0.9, 1.05, 0.95])
     assert ci["n"] == 7
     assert ci["low"] < ci["estimate"] < ci["high"]
+
+
+def test_benchmark_forcing_suite_ordering():
+    suite = run_benchmark_forcing_suite()
+    assert suite["ordered"] is True
