@@ -26,3 +26,11 @@ test('Bern 4-pool carbon weights sum to 1 and preserve carbon mass bounds', () =
   assert.equal(balance.massConserved, true);
   assert.ok(balance.airborneFraction > 0 && balance.airborneFraction <= 1.0);
 });
+
+import { checkScenarioTimestepStability } from '../climateModels.ts';
+
+test('integrated scenario exhibits smooth, bounded year-over-year stability', () => {
+  const stab = checkScenarioTimestepStability(SAMPLE_SCENARIO);
+  assert.equal(stab.allFinite, true);
+  assert.equal(stab.stable, true);
+});

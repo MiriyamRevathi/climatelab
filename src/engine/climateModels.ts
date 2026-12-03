@@ -2040,3 +2040,33 @@ export function verifyBernCarbonMassBalance(scenario: ScenarioParameters): {
     massConserved,
   };
 }
+
+export function checkScenarioTimestepStability(scenario: ScenarioParameters): {
+  stable: boolean;
+  maxAnnualTempStepC: number;
+  maxAnnualCo2StepPpm: number;
+  allFinite: boolean;
+} {
+  const res = runIntegratedScenario(scenario);
+  let maxAnnualTempStepC = 0;
+  let maxAnnualCo2StepPpm = 0;
+  for (let i = 1; i < res.timeline.length; i++) {
+    maxAnnualTempStepC = Math.max(
+      maxAnnualTempStepC,
+      Math.abs(res.timeline[i].tempAnomalyC - res.timeline[i - 1].tempAnomalyC)
+    );
+    maxAnnualCo2StepPpm = Math.max(
+      maxAnnualCo2StepPpm,
+      Math.abs(res.timeline[i].co2Ppm - res.timeline[i - 1].co2Ppm)
+    );
+  }
+  const allFinite = res.timeline.every(
+    (pt) => Number.isFinite(pt.tempAnomalyC) && Number.isFinite(pt.co2Ppm) && Number.isFinite(pt.seaLevelRiseM)
+  );
+  return {
+    stable: allFinite && maxAnnualTempStepC < 0.25 && maxAnnualCo2StepPpm < 15.0,
+    maxAnnualTempStepC: round(maxAnnualTempStepC, 4),
+    maxAnnualCo2StepPpm: round(maxAnnualCo2StepPpm, 3),
+    allFinite,
+  };
+}

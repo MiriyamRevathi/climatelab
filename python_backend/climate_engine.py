@@ -231,3 +231,28 @@ def verify_bern_carbon_mass_balance(
         "mass_conserved": gain_ppm <= emitted_ppm_total + 1e-6 and end_co2 >= CO2_PREINDUSTRIAL_PPM,
         "airborne_fraction": round(gain_ppm / emitted_ppm_total, 4) if emitted_ppm_total > 0 else 0.0,
     }
+
+
+def check_two_box_timestep_stability(
+    target_forcing_wm2: float = 5.0,
+    ecs_celsius: float = 3.0,
+    horizon_years: int = 50,
+) -> Dict[str, float | bool]:
+    """Verify RK2 convergence between dt=0.25 yr and refined dt=0.125 yr."""
+    coarse = run_two_box_ebm(target_forcing_wm2, ecs_celsius, horizon_years)
+    lam = FORCING_2X_CO2_WM2 / max(1.0, ecs_celsius)
+    ts, td = 1.25, 0.22
+    base_forcing = 2.75
+    dt = 0.125
+    for yr in range(horizon_years):
+        frac = min(1.0, yr / max(25.0, horizon_years * 0.65))
+        f_now = base_forcing + (target_forcing_wm2 - base_forcing) * frac
+        for _ in range(8):
+            dts1 = (f_now - lam * ts - OCEAN_EXCHANGE_GAMMA * (ts - td)) / C_MIXED_LAYER
+            dtd1 = (OCEAN_EXCHANGE_GAMMA * (ts - td)) / C_DEEP_OCEAN
+            ts_mid = ts + 0.5 * dt * dts1
+            td_mid = td + 0.5 * dt * dtd1
+            ts += dt * ((f_now - lam * ts_mid - OCEAN_EXCHANGE_GAMMA * (ts_mid - td_mid)) / C_MIXED_LAYER)
+            td += dt * ((OCEAN_EXCHANGE_GAMMA * (ts_mid - td_mid)) / C_DEEP_OCEAN)
+    diff = abs(coarse[-1]["surface_temp_c"] - ts)
+    return {"converged": diff <= 5e-3, "step_diff_c": round(diff, 5)}
