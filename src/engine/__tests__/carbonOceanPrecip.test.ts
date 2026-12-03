@@ -77,3 +77,13 @@ test('validateCoastalSurgeParams rejects negative or extreme storm surges', () =
   assert.equal(validateCoastalSurgeParams(SAMPLE_OCEAN).valid, true);
   assert.equal(validateCoastalSurgeParams({ ...SAMPLE_OCEAN, stormSurgeMeters: -0.5 }).valid, false);
 });
+
+import { listPrecipitationRegimeProfiles } from '../climateModels.ts';
+
+test('all 6 precipitation regime seasonal weights sum to 1.0', () => {
+  const regimes = listPrecipitationRegimeProfiles();
+  assert.equal(regimes.length, 6);
+  for (const r of regimes) {
+    assert.ok(Math.abs(r.weightSum - 1.0) <= 1e-3, `${r.region} weightSum=${r.weightSum}`);
+  }
+});

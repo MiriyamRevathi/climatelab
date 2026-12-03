@@ -2588,3 +2588,20 @@ export function validateCoastalSurgeParams(params: OceanParams): InputValidation
     warnings: all.filter((d) => d.severity === 'warning'),
   };
 }
+
+export function listPrecipitationRegimeProfiles(): Array<{
+  region: PrecipitationParams['region'];
+  label: string;
+  warmingShiftPctPerC: number;
+  weightSum: number;
+}> {
+  return (Object.keys(REGION_SEASONAL_PROFILES) as PrecipitationParams['region'][]).map((region) => {
+    const p = REGION_SEASONAL_PROFILES[region];
+    return {
+      region,
+      label: p.label,
+      warmingShiftPctPerC: p.warmingShiftPctPerC,
+      weightSum: round(p.weights.reduce((a, b) => a + b, 0), 4),
+    };
+  });
+}
