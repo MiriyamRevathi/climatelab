@@ -2511,3 +2511,21 @@ export function calculateCarbonFootprintWithOverrides(
     netTotalTons: adjustedNetTons,
   };
 }
+
+export function computeCarbonFootprintUncertainty(
+  state: CarbonCalculatorState,
+  relativeSpreadPct = 12
+): UncertaintyInterval {
+  if (!Number.isFinite(relativeSpreadPct) || relativeSpreadPct < 0 || relativeSpreadPct > 50) {
+    throw new Error(`relativeSpreadPct must be between 0 and 50 (received ${relativeSpreadPct}).`);
+  }
+  const report = calculateCarbonFootprint(state);
+  const f = relativeSpreadPct / 100;
+  return buildUncertaintyInterval(
+    report.netTotalTons,
+    round(report.netTotalTons * (1 - f), 2),
+    round(report.netTotalTons * (1 + f), 2),
+    'tCO2e yr^-1',
+    'emission_factor_spread'
+  );
+}
