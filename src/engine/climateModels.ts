@@ -2,6 +2,7 @@ import {
   BiodiversityParams,
   CalculationEnvironmentFingerprint,
   CarbonCalculatorState,
+  ClimateProject,
   DatasetProvenanceRecord,
   DeforestationParams,
   FixtureVerificationResult,
@@ -2898,5 +2899,25 @@ export function normalizeImpactIndicators(scenario: ScenarioParameters): {
     warmingC: createQuantity(out.temp2100C, 'delta_degC'),
     seaLevelCm: createQuantity(round(out.seaLevel2100M * 100, 1), 'dimensionless'),
     cumulativeEmissionsGtCO2: createQuantity(out.cumulativeEmissionsGtCO2, 'GtCO2'),
+  };
+}
+
+export function reconcileProjectEmissions(project: ClimateProject): {
+  scenarioCumulativeGtCO2: number;
+  renewablesAvoidedGtCO2: number;
+  forestNetCarbonGtCO2: number;
+  householdNetTonsYr: number;
+} {
+  const active =
+    project.scenarios.find((s) => s.id === project.activeScenarioId) || project.scenarios[0];
+  const scnOut = runIntegratedScenario(active);
+  const renOut = runRenewableSimulation(project.renewables);
+  const forestOut = runDeforestationSimulation(project.deforestation);
+  const carbonOut = calculateCarbonFootprint(project.carbon);
+  return {
+    scenarioCumulativeGtCO2: scnOut.cumulativeEmissionsGtCO2,
+    renewablesAvoidedGtCO2: renOut.cumulativeAvoidedGtCO2,
+    forestNetCarbonGtCO2: forestOut.netCarbonDeltaGtCO2,
+    householdNetTonsYr: carbonOut.netTotalTons,
   };
 }

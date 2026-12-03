@@ -62,3 +62,14 @@ test('normalizeImpactIndicators attaches explicit dimensional quantities', () =>
   assert.equal(norm.cumulativeEmissionsGtCO2.unit, 'GtCO2');
   assert.ok(norm.seaLevelCm.value > 0);
 });
+
+import { reconcileProjectEmissions } from '../climateModels.ts';
+import { createDefaultProject } from '../../data/educationalDatasets.ts';
+
+test('reconcileProjectEmissions summarizes scenario, grid, forest, and household carbon terms', () => {
+  const proj = createDefaultProject();
+  const rec = reconcileProjectEmissions(proj);
+  assert.ok(rec.scenarioCumulativeGtCO2 > 0);
+  assert.ok(rec.renewablesAvoidedGtCO2 > 0);
+  assert.ok(rec.householdNetTonsYr > 0);
+});
